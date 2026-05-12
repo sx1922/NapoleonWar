@@ -3,7 +3,7 @@
 A turn-based tactical wargame set in the Napoleonic era, built with **LÖVE 2D**.  
 这是一款基于 LÖVE 引擎的双人本地对战兵棋推演游戏，背景为拿破仑战争时期。
 
-![Screenshot]()   <!-- 如果有截图的话 -->
+![Screenshot](![Screenshot](screenshots/preview.jpg))   <!-- 如果有图的话 -->
 
 ## 📖 简介
 
