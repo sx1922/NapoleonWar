@@ -1,0 +1,37 @@
+
+# 1. 打包生成的游戏文件
+*.love
+*.exe
+*.zip
+*.tar.gz
+*.AppImage
+*.deb
+*.rpm
+
+# 2. 系统自动生成的垃圾文件
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# 3. 编辑器/IDE 配置文件
+.idea/
+.vscode/
+*.sublime-*
+*.project
+*.iml
+.vs/
+
+# 4. 日志、缓存、临时文件
+*.log
+*.tmp
+*.cache
+temp/
+tmp/
+
+# 5. 本地配置
+config.local.lua
+settings.local.lua

@@ -1,0 +1,32 @@
+-- src/unit.lua
+local config = require("src.config")
+local Unit = {}
+Unit.__index = Unit
+
+function Unit.new(def, owner, x, y)
+    local u = setmetatable({}, Unit)
+    u.def = def
+    u.owner = owner
+    u.x, u.y = x, y
+    u.hp = def.hp
+    u.maxHp = def.hp
+    u.melee = def.melee
+    u.rangeDmgTable = def.rangeDmg or {}
+    u.range = def.range or 0
+    u.speed = def.speed
+    u.movePoints = def.speed
+    u.hasAttacked = false
+    u.isInBuilding = false
+    return u
+end
+
+function Unit:canMove()
+    return self.movePoints > 0
+end
+
+function Unit:resetRound()
+    self.movePoints = self.speed
+    self.hasAttacked = false
+end
+
+return Unit
