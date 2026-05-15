@@ -4,6 +4,20 @@ local Map = require("src.map")
 local UnitDefs = require("src.unitdefs")
 local UI = {}
 
+-- 辅助：绘制一个带框的按钮，返回按钮的 y, 高度, 宽度（用于 input 定位）
+local function drawButton(text, px, y, width, isHighlight)
+    local h = 22   -- 统一高度
+    if isHighlight then
+        love.graphics.setColor(1, 1, 0)
+        love.graphics.rectangle("line", px-2, y-2, width+4, h+4)
+    else
+        love.graphics.setColor(1, 1, 1)
+    end
+    love.graphics.rectangle("line", px, y, width, h)
+    love.graphics.print(text, px+4, y+4)   -- 内边距
+    return y, h, width   -- 返回便于外部计算
+end
+
 function UI.draw(game)
     love.graphics.clear(0.2, 0.2, 0.2)
     -- 地图
@@ -16,7 +30,6 @@ function UI.draw(game)
             elseif t == 2 then love.graphics.setColor(0.6,0.4,0.2)
             else love.graphics.setColor(0.2,0.8,0.3) end
             love.graphics.rectangle("fill", rx, ry, config.TILE_SIZE-1, config.TILE_SIZE-1)
-            -- 出生区
             if Map.isStartZone(x,y,1) and game.state <= config.GameState.BUY_P2 then
                 love.graphics.setColor(0,0,1,0.3)
                 love.graphics.rectangle("fill", rx, ry, config.TILE_SIZE-1, config.TILE_SIZE-1)
@@ -24,7 +37,6 @@ function UI.draw(game)
                 love.graphics.setColor(1,0,0,0.3)
                 love.graphics.rectangle("fill", rx, ry, config.TILE_SIZE-1, config.TILE_SIZE-1)
             end
-            -- 移动高亮
             if game.movableTiles[y] and game.movableTiles[y][x] then
                 love.graphics.setColor(0.1,1,0.1,0.35)
                 love.graphics.rectangle("fill", rx, ry, config.TILE_SIZE-1, config.TILE_SIZE-1)
@@ -78,27 +90,33 @@ function UI.draw(game)
             end
             y = y + 20
         end
-        love.graphics.setColor(1,1,1)
-        love.graphics.print("P"..game.currentPlayer.." Finish", px, y)
-        love.graphics.rectangle("line", px, y, 80, 20)
-        y = y + 30
+        -- 绘制购买完成按钮，并将 y 更新到按钮下方
+        local finishText = config.useChinese and ("玩家"..game.currentPlayer.." 购买完成") or ("P"..game.currentPlayer.." Finish")
+        local fw = love.graphics.getFont():getWidth(finishText) + 10
+        y = y + 5  -- 留一点间距
+        drawButton(finishText, px, y, fw, false)
+        y = y + 25   -- 跳过按钮高度
     end
     if game.state == config.GameState.TURN then
-        local ph = game.turnPhase == config.TurnPhase.MOVE and "Move" or "Attack"
-        love.graphics.print("Phase: "..ph, px, y)
+        local phaseText = (game.turnPhase == config.TurnPhase.MOVE) and (config.useChinese and "移动阶段" or "Move") or (config.useChinese and "攻击阶段" or "Attack")
+        love.graphics.print("Phase: "..phaseText, px, y)
         y = y + 25
-        love.graphics.print("Switch to Attack", px, y)
-        love.graphics.rectangle("line", px, y, 90, 18)
+        -- 切换攻击按钮
+        local switchText = config.useChinese and "切换到攻击阶段" or "Switch to Attack"
+        local sw = love.graphics.getFont():getWidth(switchText) + 10
+        drawButton(switchText, px, y, sw, false)
         y = y + 25
-        love.graphics.print("End Turn", px, y)
-        love.graphics.rectangle("line", px, y, 60, 18)
+        -- 结束回合按钮
+        local endText = config.useChinese and "结束回合" or "End Turn"
+        local ew = love.graphics.getFont():getWidth(endText) + 10
+        drawButton(endText, px, y, ew, false)
+    end
+    if game.state == config.GameState.GAMEOVER and game.winner then
+        love.graphics.setColor(1,1,0)
+        love.graphics.print("Player "..game.winner.." wins! Press R to return menu", 300, config.WINDOW_H/2)
     end
     love.graphics.setColor(1,1,0)
     love.graphics.printf(game.logText, px, config.WINDOW_H-60, config.UI_PANEL_WIDTH-10, "left")
-    if game.winner then
-        love.graphics.setColor(1,1,0)
-        love.graphics.print("Player "..game.winner.." wins!", 300, config.WINDOW_H/2)
-    end
 end
 
 return UI

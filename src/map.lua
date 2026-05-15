@@ -10,10 +10,8 @@ function Map.generate()
             map[y][x] = 0
         end
     end
-    -- 预设河流
     for x = 5, 7 do map[6][x] = 1; map[7][x] = 1 end
     for y = 8, 10 do map[y][9] = 1 end
-    -- 预设建筑
     map[4][10] = 2
     map[11][10] = 2
     return map

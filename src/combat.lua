@@ -4,6 +4,7 @@ local Map = require("src.map")
 local function getDistance(x1,y1,x2,y2)
     return math.abs(x1-x2) + math.abs(y1-y2)
 end
+
 local function isAdjacent(x1,y1,x2,y2)
     return getDistance(x1,y1,x2,y2) == 1
 end
