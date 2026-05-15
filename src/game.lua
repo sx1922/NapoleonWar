@@ -133,7 +133,6 @@ function Game:keypressed(key)
     elseif state == config.GameState.GAME_MENU then
         Menu.keypressedGameMenu(key)
     else
-        -- 游戏进行中，按 ESC 弹出游戏菜单
         if key == "escape" then
             Menu.selection = 1
             config:setState(config.GameState.GAME_MENU)

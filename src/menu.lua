@@ -1,13 +1,12 @@
 -- src/menu.lua
 local config = require("src.config")
-local UI = require("src.ui")   -- 用于游戏菜单中绘制底层画面
+local UI = require("src.ui")
 local Menu = {}
 
 Menu.selection = 1
 Menu.modList = {}
 Menu.selectedMod = nil
 
--- 主菜单选项
 local mainOptions = nil
 local function getMainOptions()
     if not mainOptions then
@@ -18,7 +17,6 @@ local function getMainOptions()
     return mainOptions
 end
 
--- 游戏菜单选项
 local gameMenuOptions = nil
 local function getGameMenuOptions()
     if not gameMenuOptions then
@@ -102,15 +100,12 @@ end
 
 -- ================= 游戏内菜单 =================
 function Menu.drawGameMenu()
-    -- 先绘制底层游戏画面
     local game = _G.game
     if game and game.map then
         UI.draw(game)
     end
-    -- 半透明遮罩
     love.graphics.setColor(0, 0, 0, 0.6)
     love.graphics.rectangle("fill", 0, 0, config.WINDOW_W, config.WINDOW_H)
-    -- 选项
     love.graphics.setFont(config.mainFont)
     local options = getGameMenuOptions()
     for i, text in ipairs(options) do
@@ -138,12 +133,11 @@ function Menu.keypressedMain(key)
             if g then g:initGame() end
             config:startGame()
         elseif Menu.selection == 2 then
-            -- 预留
         elseif Menu.selection == 3 then
             config:setState(config.GameState.MOD_MENU)
             Menu.selection = 1
         elseif Menu.selection == 4 then
-            config.previousState = config.GameState.MENU   -- 记录来源
+            config.previousState = config.GameState.MENU
             config:setState(config.GameState.SETTINGS)
         elseif Menu.selection == 5 then
             love.event.quit()
@@ -153,7 +147,7 @@ end
 
 function Menu.keypressedSettings(key)
     if key == "escape" then
-        config:setState(config.previousState)   -- 返回进入前的状态（主菜单或游戏菜单）
+        config:setState(config.previousState or config.GameState.MENU)
         Menu.selection = 1
     end
 end
@@ -185,25 +179,19 @@ function Menu.keypressedGameMenu(key)
         if Menu.selection > #options then Menu.selection = 1 end
     elseif key == "return" or key == "space" then
         if Menu.selection == 1 then
-            -- 继续游戏：恢复到原来的游戏状态
             local game = _G.game
-            if game then
-                config:setState(game.state)
-            end
+            if game then config:setState(game.state) end
         elseif Menu.selection == 2 then
-            -- 设置
-            config.previousState = config.GameState.GAME_MENU   -- 记录来源，以便设置中按 ESC 返回游戏菜单
+            config.previousState = config.GameState.GAME_MENU
             config:setState(config.GameState.SETTINGS)
             Menu.selection = 1
         elseif Menu.selection == 3 then
-            -- 返回主菜单
             local game = _G.game
             if game then game.winner = nil; game.state = nil end
             config:setState(config.GameState.MENU)
             Menu.init()
         end
     elseif key == "escape" then
-        -- ESC 等同于继续游戏
         local game = _G.game
         if game then config:setState(game.state) end
     end
@@ -240,7 +228,6 @@ function Menu.mousepressedSettings(mx, my, button)
 end
 
 function Menu.mousepressedModMenu(mx, my, button)
-    -- 暂用键盘
 end
 
 function Menu.mousepressedGameMenu(mx, my, button)

@@ -6,40 +6,33 @@ local Combat = require("src.combat")
 local Move = require("src.move")
 local Input = {}
 
--- 动态计算当前状态下的按钮位置（与绘制完全对应）
 local function getButtonPositions(game)
     local px = config.MAP_W * config.TILE_SIZE + 10
-    local y = 10 + 30   -- 跳过 Funds 行
-    local finishBtn = nil
-    local switchBtn = nil
-    local endBtn = nil
+    local y = 10 + 30
+    local finishBtn, switchBtn, endBtn = nil, nil, nil
 
     if game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2 then
-        y = y + 20   -- "Select unit:" 行
-        -- 单位列表按钮位置
+        y = y + 20
         local unitButtons = {}
         local unitY = y
-        for key, def in pairs(UnitDefs) do
+        for key, _ in pairs(UnitDefs) do
             table.insert(unitButtons, {key = key, y = unitY, h = 20, w = 80})
             unitY = unitY + 20
         end
-        -- 购买完成按钮
-        y = unitY + 5   -- 间距（与绘制中的 y+5 对应）
+        y = unitY + 5
         local finishText = config.useChinese and ("玩家"..game.currentPlayer.." 购买完成") or ("P"..game.currentPlayer.." Finish")
         local fw = love.graphics.getFont():getWidth(finishText) + 10
         finishBtn = { y = y, h = 22, w = fw }
         return px, unitButtons, finishBtn, nil, nil
     elseif game.state == config.GameState.TURN then
-        y = y + 25   -- Phase 行
-        local switchY = y
+        y = y + 25
         local switchText = config.useChinese and "切换到攻击阶段" or "Switch to Attack"
         local sw = love.graphics.getFont():getWidth(switchText) + 10
-        switchBtn = { y = switchY, h = 22, w = sw }
+        switchBtn = { y = y, h = 22, w = sw }
         y = y + 25
-        local endY = y
         local endText = config.useChinese and "结束回合" or "End Turn"
         local ew = love.graphics.getFont():getWidth(endText) + 10
-        endBtn = { y = endY, h = 22, w = ew }
+        endBtn = { y = y, h = 22, w = ew }
         return px, nil, nil, switchBtn, endBtn
     end
     return px
@@ -106,16 +99,13 @@ end
 function Input.handleUI(game, mx, my)
     local px, unitButtons, finishBtn, switchBtn, endBtn = getButtonPositions(game)
 
-    -- 购买阶段：检测单位按钮和完成按钮
     if (game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2) and unitButtons then
-        -- 先检查单位列表按钮
         for _, btn in ipairs(unitButtons) do
             if my >= btn.y and my <= btn.y + btn.h and mx >= px and mx <= px + btn.w then
                 game.selectedDef = btn.key
                 return
             end
         end
-        -- 再检查购买完成按钮
         if finishBtn and my >= finishBtn.y and my <= finishBtn.y + finishBtn.h and mx >= px and mx <= px + finishBtn.w then
             if game.state == config.GameState.BUY_P1 then
                 game.state = config.GameState.BUY_P2
@@ -134,7 +124,6 @@ function Input.handleUI(game, mx, my)
         return
     end
 
-    -- 回合阶段：检测切换攻击和结束回合按钮
     if game.state == config.GameState.TURN then
         if switchBtn and my >= switchBtn.y and my <= switchBtn.y + switchBtn.h and mx >= px and mx <= px + switchBtn.w then
             if game.turnPhase == config.TurnPhase.MOVE then

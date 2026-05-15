@@ -1,21 +1,17 @@
 -- src/config.lua
 local Config = {
     TILE_SIZE = 40,
-    MAP_W = 20,
-    MAP_H = 14,
+    MAP_W = 20, MAP_H = 14,
     UI_PANEL_WIDTH = 260,
     WINDOW_W = 20 * 40 + 260,
     WINDOW_H = 14 * 40,
 
     GameState = {
         MENU = 0,
-        BUY_P1 = 1,
-        BUY_P2 = 2,
-        TURN = 3,
-        GAMEOVER = 4,
-        SETTINGS = 5,
-        MOD_MENU = 6,
-        GAME_MENU = 7,      -- 游戏内 ESC 菜单
+        BUY_P1 = 1, BUY_P2 = 2,
+        TURN = 3, GAMEOVER = 4,
+        SETTINGS = 5, MOD_MENU = 6,
+        GAME_MENU = 7,
     },
     TurnPhase = { MOVE = 1, ATTACK = 2 },
 
@@ -24,7 +20,7 @@ local Config = {
     mainFont = nil,
     useChinese = false,
     currentState = nil,
-    previousState = nil,   -- 用于返回上一个状态（设置/游戏菜单）
+    previousState = nil,
 }
 
 function Config:setState(state)
@@ -55,7 +51,6 @@ function Config:init()
         self.useChinese = false
     end
     love.graphics.setFont(self.mainFont)
-
     self.currentState = self.GameState.MENU
 end
 
