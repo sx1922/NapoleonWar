@@ -15,7 +15,7 @@ A turn-based tactical wargame set in the Napoleonic era, built with **LÖVE 2D**
 - [LÖVE 2D](https://love2d.org/) 11.0 或更高版本
 
 ## 🚀 如何运行
-
+下载游戏压缩包，解压之后运行
 
 ## 🕹️  核心规则
 单位购买：三种对战规模（小 300 / 中 800 / 大 1500 资金）
