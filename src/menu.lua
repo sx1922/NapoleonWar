@@ -29,18 +29,12 @@ end
 
 function Menu.init()
     Menu.selection = 1
-    Menu.selectedMod = nil
     Menu.modList = {}
-    local function scanDir(dir)
-        local items = love.filesystem.getDirectoryItems(dir) or {}
-        for _, file in ipairs(items) do
-            if file:match("%.lua$") then
-                table.insert(Menu.modList, dir .. "/" .. file)
-            end
+    if _G.LoadedMods then
+        for _, mod in ipairs(_G.LoadedMods) do
+            table.insert(Menu.modList, mod.name or mod.path)
         end
     end
-    scanDir("mods")
-    scanDir("dlc")
     mainOptions = nil
     gameMenuOptions = nil
 end
@@ -82,11 +76,24 @@ function Menu.drawModMenu()
     love.graphics.setColor(1, 1, 1)
     love.graphics.setFont(config.mainFont)
     love.graphics.printf("Mod Manager", 0, 80, config.WINDOW_W, "center")
+
+    -- 显示外部模组文件夹路径
+    local saveDir = love.filesystem.getSaveDirectory()
+    local modsPath = saveDir .. "/mods"
+    local dlcPath = saveDir .. "/dlc"
+    love.graphics.setColor(0.8, 0.8, 0.8)
+    love.graphics.print("模组文件夹：", 50, 120)
+    love.graphics.print(modsPath, 50, 140)
+    love.graphics.print(dlcPath, 50, 160)
+    love.graphics.print("将 .lua 模组文件放入上述文件夹，重启游戏即可生效", 50, 190)
+
+    -- 模组列表
+    love.graphics.setColor(1, 1, 1)
     if #Menu.modList == 0 then
-        love.graphics.printf("没有安装模组 / No mods installed", 0, 200, config.WINDOW_W, "center")
+        love.graphics.printf("没有安装模组 / No mods installed", 0, 240, config.WINDOW_W, "center")
     else
         for i, file in ipairs(Menu.modList) do
-            local y = 160 + i * 30
+            local y = 240 + i * 30
             if i == Menu.selection then
                 love.graphics.setColor(1, 1, 0)
             else
@@ -95,7 +102,8 @@ function Menu.drawModMenu()
             love.graphics.print(file, 200, y)
         end
     end
-    love.graphics.printf("按 ESC 返回 / Press ESC to return", 0, 400, config.WINDOW_W, "center")
+
+    love.graphics.printf("按 ESC 返回 / Press ESC to return", 0, 460, config.WINDOW_W, "center")
 end
 
 -- ================= 游戏内菜单 =================

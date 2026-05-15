@@ -3,7 +3,7 @@
 A turn-based tactical wargame set in the Napoleonic era, built with **LÖVE 2D**.  
 这是一款基于 LÖVE 引擎的双人本地对战兵棋推演游戏，背景为拿破仑战争时期。
 
-![Screenshot](![游戏截图](screenshots/preview.jpg))  <!-- 如果有图的话 -->
+![Screenshot](![Screenshot](screenshots/preview.jpg))  <!-- 如果有图的话 -->
 
 ## 📖 简介
 
@@ -54,13 +54,9 @@ A turn-based tactical wargame set in the Napoleonic era, built with **LÖVE 2D**
 8 磅炮	150	2	30	10	30(2) / 20(3) / 15(4)
 12 磅炮	200	1	30	10	40(2) / 30(3) / 20(4)
 
-
-##🧩 模组与 DLC
+🧩 模组与 DLC
 游戏内置 模组加载器，会自动加载 mods/ 和 dlc/ 文件夹下的 .lua 文件。
 你可以通过添加自定义单位来扩展游戏，示例模组见 mods/example_mod.lua
-模组文件夹位置（Windows）：
-C:\Users\你的用户名\AppData\Roaming\NapoleonWar\mods\
-C:\Users\你的用户名\AppData\Roaming\NapoleonWar\dlc\
 
 ## 📄 许可证
 游戏代码：采用 Creative Commons BY-NC-SA 4.0 许可证
