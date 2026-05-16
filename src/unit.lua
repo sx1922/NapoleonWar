@@ -1,7 +1,9 @@
--- src/unit.lua
+-- src/unit.lua : 单位类，添加唯一 ID
 local config = require("src.config")
 local Unit = {}
 Unit.__index = Unit
+
+local nextId = 1   -- 全局递增 ID
 
 function Unit.new(def, owner, x, y)
     local u = setmetatable({}, Unit)
@@ -17,6 +19,8 @@ function Unit.new(def, owner, x, y)
     u.movePoints = def.speed
     u.hasAttacked = false
     u.isInBuilding = false
+    u.id = nextId       -- 唯一标识
+    nextId = nextId + 1
     return u
 end
 

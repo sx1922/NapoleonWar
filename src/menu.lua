@@ -1,22 +1,42 @@
--- src/menu.lua
+-- src/menu.lua : 菜单系统，包含主菜单、设置、模组、联机大厅、游戏内菜单
 local config = require("src.config")
 local UI = require("src.ui")
+local network = _G.network
 local Menu = {}
 
 Menu.selection = 1
 Menu.modList = {}
 Menu.selectedMod = nil
 
+-- 联机大厅输入相关
+Menu.inputTarget = "ip"       -- 当前编辑目标: "name" 或 "ip"
+Menu.nameInput = ""
+Menu.ipInput = "192.168."
+
+-- UTF-8 安全删除最后一个字符
+local function utf8RemoveLastChar(str)
+    if #str == 0 then return str end
+    local i = #str
+    while i > 0 do
+        local b = str:byte(i)
+        if b < 0x80 or b >= 0xC0 then break end
+        i = i - 1
+    end
+    return str:sub(1, i - 1)
+end
+
+-- 主菜单选项（6项）
 local mainOptions = nil
 local function getMainOptions()
     if not mainOptions then
         mainOptions = config.useChinese and
-            {"本地热座", "在线多人（未开放）", "模组管理", "设置", "退出"} or
-            {"Local Hotseat", "Online Multiplayer (WIP)", "Mod Manager", "Settings", "Quit"}
+            {"本地热座", "BOT模式", "多人联机", "模组管理", "设置", "退出"} or
+            {"Local Hotseat", "Bot Game", "Multiplayer", "Mod Manager", "Settings", "Quit"}
     end
     return mainOptions
 end
 
+-- 游戏菜单选项
 local gameMenuOptions = nil
 local function getGameMenuOptions()
     if not gameMenuOptions then
@@ -29,14 +49,18 @@ end
 
 function Menu.init()
     Menu.selection = 1
+    Menu.selectedMod = nil
     Menu.modList = {}
     if _G.LoadedMods then
         for _, mod in ipairs(_G.LoadedMods) do
-            table.insert(Menu.modList, mod.name or mod.path)
+            table.insert(Menu.modList, mod.name or mod.path or "unknown")
         end
     end
     mainOptions = nil
     gameMenuOptions = nil
+    Menu.nameInput = config.playerName or "Player"
+    Menu.ipInput = "192.168."
+    Menu.inputTarget = "ip"
 end
 
 -- ================= 主菜单 =================
@@ -45,7 +69,6 @@ function Menu.drawMain()
     love.graphics.setColor(1, 1, 1)
     love.graphics.setFont(config.mainFont)
     love.graphics.printf("Napoleon War", 0, 80, config.WINDOW_W, "center")
-
     local options = getMainOptions()
     for i, text in ipairs(options) do
         local y = 200 + (i-1) * 50
@@ -76,24 +99,16 @@ function Menu.drawModMenu()
     love.graphics.setColor(1, 1, 1)
     love.graphics.setFont(config.mainFont)
     love.graphics.printf("Mod Manager", 0, 80, config.WINDOW_W, "center")
-
-    -- 显示外部模组文件夹路径
-    local saveDir = love.filesystem.getSaveDirectory()
-    local modsPath = saveDir .. "/mods"
-    local dlcPath = saveDir .. "/dlc"
     love.graphics.setColor(0.8, 0.8, 0.8)
-    love.graphics.print("模组文件夹：", 50, 120)
-    love.graphics.print(modsPath, 50, 140)
-    love.graphics.print(dlcPath, 50, 160)
-    love.graphics.print("将 .lua 模组文件放入上述文件夹，重启游戏即可生效", 50, 190)
-
-    -- 模组列表
+    local saveDir = love.filesystem.getSaveDirectory()
+    love.graphics.print("模组文件夹：" .. saveDir .. "/mods", 50, 120)
+    love.graphics.print(saveDir .. "/dlc", 50, 140)
     love.graphics.setColor(1, 1, 1)
     if #Menu.modList == 0 then
-        love.graphics.printf("没有安装模组 / No mods installed", 0, 240, config.WINDOW_W, "center")
+        love.graphics.printf("没有安装模组 / No mods installed", 0, 200, config.WINDOW_W, "center")
     else
         for i, file in ipairs(Menu.modList) do
-            local y = 240 + i * 30
+            local y = 200 + i * 30
             if i == Menu.selection then
                 love.graphics.setColor(1, 1, 0)
             else
@@ -102,8 +117,7 @@ function Menu.drawModMenu()
             love.graphics.print(file, 200, y)
         end
     end
-
-    love.graphics.printf("按 ESC 返回 / Press ESC to return", 0, 460, config.WINDOW_W, "center")
+    love.graphics.printf("按 ESC 返回 / Press ESC to return", 0, 450, config.WINDOW_W, "center")
 end
 
 -- ================= 游戏内菜单 =================
@@ -127,27 +141,99 @@ function Menu.drawGameMenu()
     end
 end
 
+-- ================= 联机大厅 =================
+function Menu.drawNetLobby()
+    love.graphics.clear(0.1, 0.15, 0.25)
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.setFont(config.mainFont)
+    love.graphics.printf("局域网联机", 0, 60, config.WINDOW_W, "center")
+    love.graphics.print("本机IP: " .. config.localIP, 200, 100)
+
+    -- 玩家名输入行
+    local nameText = config.useChinese and "玩家名: " or "Name: "
+    love.graphics.setColor(0.8, 0.8, 0.8)
+    love.graphics.print(nameText, 200, 140)
+    love.graphics.setColor(1, 1, 1)
+    if Menu.inputTarget == "name" then
+        love.graphics.setColor(1, 1, 0)
+        love.graphics.print(Menu.nameInput .. "_", 340, 140)
+    else
+        love.graphics.print(Menu.nameInput, 340, 140)
+    end
+
+    -- IP 输入行
+    local ipText = config.useChinese and "输入IP: " or "IP: "
+    love.graphics.setColor(0.8, 0.8, 0.8)
+    love.graphics.print(ipText, 200, 170)
+    love.graphics.setColor(1, 1, 1)
+    if Menu.inputTarget == "ip" then
+        love.graphics.setColor(1, 1, 0)
+        love.graphics.print(Menu.ipInput .. "_", 340, 170)
+    else
+        love.graphics.print(Menu.ipInput, 340, 170)
+    end
+
+    -- 操作选项
+    love.graphics.setColor(1, 1, 1)
+    local options = config.useChinese and {"创建房间", "加入房间", "返回"} or {"Create Room", "Join Room", "Back"}
+    local y = 230
+    for i, text in ipairs(options) do
+        if i == Menu.selection then
+            love.graphics.setColor(1, 1, 0)
+        else
+            love.graphics.setColor(1, 1, 1)
+        end
+        love.graphics.print(text, 300, y + (i-1)*50)
+    end
+end
+
+-- ================= 等待界面 =================
+function Menu.drawNetWait()
+    love.graphics.clear(0.1, 0.15, 0.25)
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.setFont(config.mainFont)
+    if network and network.mode == "host" then
+        love.graphics.printf("等待对手连接...", 0, 200, config.WINDOW_W, "center")
+        love.graphics.print("本机IP: " .. config.localIP, 300, 260)
+    else
+        love.graphics.printf("正在连接...", 0, 200, config.WINDOW_W, "center")
+    end
+    love.graphics.printf("按 ESC 取消", 0, 400, config.WINDOW_W, "center")
+end
+
 -- ================= 键盘处理 =================
 function Menu.keypressedMain(key)
     if key == "up" then
         Menu.selection = Menu.selection - 1
-        if Menu.selection < 1 then Menu.selection = #getMainOptions() end
+        if Menu.selection < 1 then Menu.selection = 6 end
     elseif key == "down" then
         Menu.selection = Menu.selection + 1
-        if Menu.selection > #getMainOptions() then Menu.selection = 1 end
+        if Menu.selection > 6 then Menu.selection = 1 end
     elseif key == "return" or key == "space" then
         if Menu.selection == 1 then
+            config.isBotGame = false
             local g = _G.game
             if g then g:initGame() end
             config:startGame()
         elseif Menu.selection == 2 then
+            config.isBotGame = true
+            local g = _G.game
+            if g then g:initBotGame() end
+            config:startGame()
         elseif Menu.selection == 3 then
+            config.isBotGame = false
+            config:setState(config.GameState.NET_LOBBY)
+            Menu.selection = 1
+            Menu.nameInput = config.playerName or "Player"
+            Menu.ipInput = "192.168."
+            Menu.inputTarget = "ip"
+        elseif Menu.selection == 4 then
             config:setState(config.GameState.MOD_MENU)
             Menu.selection = 1
-        elseif Menu.selection == 4 then
+        elseif Menu.selection == 5 then
             config.previousState = config.GameState.MENU
             config:setState(config.GameState.SETTINGS)
-        elseif Menu.selection == 5 then
+        elseif Menu.selection == 6 then
             love.event.quit()
         end
     end
@@ -205,6 +291,85 @@ function Menu.keypressedGameMenu(key)
     end
 end
 
+-- 联机大厅键盘处理
+function Menu.keypressedNetLobby(key)
+    if Menu.inputTarget then
+        -- Ctrl+V 粘贴
+        if key == "v" and (love.keyboard.isScancodeDown("lctrl") or love.keyboard.isScancodeDown("rctrl")) then
+            local clip = love.system.getClipboardText()
+            if clip then
+                local filtered = clip:gsub("[^%z\1-\127]", "")
+                if filtered ~= "" then
+                    if Menu.inputTarget == "name" then
+                        Menu.nameInput = Menu.nameInput .. filtered
+                    elseif Menu.inputTarget == "ip" then
+                        Menu.ipInput = Menu.ipInput .. filtered
+                    end
+                end
+            end
+            return
+        end
+
+        if key == "backspace" then
+            if Menu.inputTarget == "name" then
+                Menu.nameInput = utf8RemoveLastChar(Menu.nameInput)
+            else
+                Menu.ipInput = utf8RemoveLastChar(Menu.ipInput)
+            end
+            return
+        elseif key == "tab" then
+            Menu.inputTarget = (Menu.inputTarget == "name") and "ip" or "name"
+            return
+        elseif key == "return" or key == "space" then
+            Menu.inputTarget = nil
+            return
+        end
+    end
+
+    -- 选项列表
+    if key == "up" then
+        Menu.selection = Menu.selection - 1
+        if Menu.selection < 1 then Menu.selection = 3 end
+    elseif key == "down" then
+        Menu.selection = Menu.selection + 1
+        if Menu.selection > 3 then Menu.selection = 1 end
+    elseif key == "return" or key == "space" then
+        if Menu.selection == 1 then
+            config.playerName = Menu.nameInput
+            network.myName = config.playerName
+            local ok, err = network.host(12345)
+            if ok then
+                config:setState(config.GameState.NET_WAIT)
+            else
+                config:setState(config.GameState.MENU)
+            end
+        elseif Menu.selection == 2 then
+            config.playerName = Menu.nameInput
+            network.myName = config.playerName
+            local ok, err = network.connect(Menu.ipInput, 12345)
+            if ok then
+                config:setState(config.GameState.NET_WAIT)
+            else
+                config:setState(config.GameState.MENU)
+            end
+        elseif Menu.selection == 3 then
+            config:setState(config.GameState.MENU)
+            Menu.selection = 1
+        end
+    elseif key == "escape" then
+        config:setState(config.GameState.MENU)
+        Menu.selection = 1
+    end
+end
+
+function Menu.keypressedNetWait(key)
+    if key == "escape" then
+        network.stop()
+        config:setState(config.GameState.MENU)
+        Menu.selection = 1
+    end
+end
+
 -- ================= 鼠标处理 =================
 function Menu.mousepressedMain(mx, my, button)
     if button ~= 1 then return end
@@ -235,8 +400,7 @@ function Menu.mousepressedSettings(mx, my, button)
     end
 end
 
-function Menu.mousepressedModMenu(mx, my, button)
-end
+function Menu.mousepressedModMenu(mx, my, button) end
 
 function Menu.mousepressedGameMenu(mx, my, button)
     if button ~= 1 then return end
@@ -253,6 +417,51 @@ function Menu.mousepressedGameMenu(mx, my, button)
             Menu.selection = i
             Menu.keypressedGameMenu("return")
             return
+        end
+    end
+end
+
+function Menu.mousepressedNetLobby(mx, my, button)
+    if button ~= 1 then return end
+    -- 点击玩家名行
+    if my >= 135 and my <= 160 and mx >= 200 and mx <= 600 then
+        Menu.inputTarget = "name"
+        return
+    end
+    -- 点击 IP 行
+    if my >= 165 and my <= 190 and mx >= 200 and mx <= 600 then
+        Menu.inputTarget = "ip"
+        return
+    end
+    -- 点击选项按钮
+    local y = 230
+    for i = 1, 3 do
+        local by = y + (i-1) * 50
+        if my >= by and my <= by + 30 and mx >= 280 and mx <= 500 then
+            Menu.selection = i
+            Menu.keypressedNetLobby("return")
+            return
+        end
+    end
+end
+
+function Menu.mousepressedNetWait(mx, my, button)
+    if button == 1 and my >= 380 and my <= 420 then
+        network.stop()
+        config:setState(config.GameState.MENU)
+        Menu.selection = 1
+    end
+end
+
+-- 文字输入处理
+function Menu.textinput(t)
+    if config.currentState == config.GameState.NET_LOBBY then
+        local filtered = t:gsub("[^%z\1-\127]", "")
+        if filtered == "" then return end
+        if Menu.inputTarget == "name" then
+            Menu.nameInput = Menu.nameInput .. filtered
+        elseif Menu.inputTarget == "ip" then
+            Menu.ipInput = Menu.ipInput .. filtered
         end
     end
 end

@@ -1,16 +1,18 @@
--- src/input.lua
+-- src/input.lua : 输入处理，包含 BOT 购买完成触发和网络消息发送
 local config = require("src.config")
 local Map = require("src.map")
 local UnitDefs = require("src.unitdefs")
 local Combat = require("src.combat")
 local Move = require("src.move")
+local AI = require("src.ai")
+local network = _G.network
 local Input = {}
 
+-- 辅助函数：计算按钮位置
 local function getButtonPositions(game)
     local px = config.MAP_W * config.TILE_SIZE + 10
     local y = 10 + 30
     local finishBtn, switchBtn, endBtn = nil, nil, nil
-
     if game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2 then
         y = y + 20
         local unitButtons = {}
@@ -48,6 +50,8 @@ function Input.mousepressed(game, mx, my, button)
     local gy = math.floor(my/config.TILE_SIZE)+1
     if gx<1 or gx>config.MAP_W or gy<1 or gy>config.MAP_H then return end
     local clicked = game:getUnitAt(gx, gy)
+
+    -- 购买阶段
     if game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2 then
         if game.selectedDef then
             if Map.isStartZone(gx, gy, game.currentPlayer) then
@@ -59,6 +63,8 @@ function Input.mousepressed(game, mx, my, button)
         end
         return
     end
+
+    -- 回合阶段
     if game.state == config.GameState.TURN then
         if game.winner then return end
         if clicked and clicked.owner == game.currentPlayer then
@@ -72,13 +78,47 @@ function Input.mousepressed(game, mx, my, button)
         elseif game.selectedUnit then
             if game.turnPhase == config.TurnPhase.MOVE and game.selectedUnit.owner == game.currentPlayer then
                 if game.movableTiles[gy] and game.movableTiles[gy][gx] then
-                    Move.executeMove(game.selectedUnit, gx, gy, game.moveCosts)
-                    game.selectedUnit = nil
-                    game.movableTiles = {}
+                    local cost = game.moveCosts[gy][gx]
+                    if Move.executeMove(game.selectedUnit, gx, gy, game.moveCosts) then
+                        if network.connected then
+                            network.send(string.format("MOVE %d %d %d %d", game.selectedUnit.id, gx, gy, cost))
+                        end
+                        game.selectedUnit = nil
+                        game.movableTiles = {}
+                    end
                 end
             elseif game.turnPhase == config.TurnPhase.ATTACK and game.selectedUnit.owner == game.currentPlayer and not game.selectedUnit.hasAttacked then
                 if clicked and clicked.owner ~= game.currentPlayer then
+                    -- 记录攻击前血量
+                    local prevHPs = {}
+                    for _, u in ipairs(game.units) do prevHPs[u.id] = u.hp end
                     Combat.cooperativeAttack(game.selectedUnit, clicked, game.units, game.currentPlayer)
+                    -- 发送攻击结果
+                    if network.connected then
+                        local isAdjacent = math.abs(game.selectedUnit.x - clicked.x) + math.abs(game.selectedUnit.y - clicked.y) == 1
+                        if not isAdjacent then
+                            -- 远程攻击
+                            local dmg = prevHPs[clicked.id] - clicked.hp
+                            local counter = prevHPs[game.selectedUnit.id] - game.selectedUnit.hp
+                            network.send(string.format("ATTACK %d %d %d %d", game.selectedUnit.id, clicked.id, dmg, counter))
+                        else
+                            -- 协同攻击
+                            local coop = {}
+                            for _, u in ipairs(game.units) do
+                                if u.owner == game.currentPlayer and not u.hasAttacked and math.abs(u.x - clicked.x) + math.abs(u.y - clicked.y) == 1 then
+                                    table.insert(coop, u)
+                                end
+                            end
+                            local totalDmg = prevHPs[clicked.id] - clicked.hp
+                            local msg = string.format("COOP_ATTACK %d %d %d", clicked.id, totalDmg, #coop)
+                            for _, u in ipairs(coop) do
+                                local taken = prevHPs[u.id] - u.hp
+                                msg = msg .. " " .. u.id .. " " .. taken
+                            end
+                            network.send(msg)
+                        end
+                    end
+                    -- 清理死亡单位
                     for i = #game.units, 1, -1 do
                         if game.units[i]._dead then table.remove(game.units, i) end
                     end
@@ -99,6 +139,7 @@ end
 function Input.handleUI(game, mx, my)
     local px, unitButtons, finishBtn, switchBtn, endBtn = getButtonPositions(game)
 
+    -- 购买阶段按钮
     if (game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2) and unitButtons then
         for _, btn in ipairs(unitButtons) do
             if my >= btn.y and my <= btn.y + btn.h and mx >= px and mx <= px + btn.w then
@@ -108,22 +149,35 @@ function Input.handleUI(game, mx, my)
         end
         if finishBtn and my >= finishBtn.y and my <= finishBtn.y + finishBtn.h and mx >= px and mx <= px + finishBtn.w then
             if game.state == config.GameState.BUY_P1 then
+                -- 玩家1购买完成
                 game.state = config.GameState.BUY_P2
                 game.currentPlayer = 2
                 game.selectedUnit = nil
                 game.selectedDef = nil
                 game.logText = config.useChinese and "玩家2 购买阶段" or "Player 2 Buy Phase"
                 config:setState(config.GameState.BUY_P2)
+                -- BOT模式：自动为AI购买并进入回合
+                if config.isBotGame then
+                    AI.buy(game)
+                    game.state = config.GameState.TURN
+                    game.currentPlayer = 1
+                    game:switchPlayer()
+                    config:setState(config.GameState.TURN)
+                end
             else
+                -- 玩家2购买完成（普通热座）
                 game.state = config.GameState.TURN
                 game.currentPlayer = 1
                 game:switchPlayer()
                 config:setState(config.GameState.TURN)
+                -- 联机模式下发送完成消息
+                if network.connected then network.send("BUY_DONE") end
             end
         end
         return
     end
 
+    -- 回合按钮
     if game.state == config.GameState.TURN then
         if switchBtn and my >= switchBtn.y and my <= switchBtn.y + switchBtn.h and mx >= px and mx <= px + switchBtn.w then
             if game.turnPhase == config.TurnPhase.MOVE then
@@ -131,10 +185,12 @@ function Input.handleUI(game, mx, my)
                 game.movableTiles = {}
                 game.selectedUnit = nil
                 game.logText = config.useChinese and "进入攻击阶段" or "Attack phase"
+                if network.connected then network.send("SWITCH_PHASE") end
             end
         end
         if endBtn and my >= endBtn.y and my <= endBtn.y + endBtn.h and mx >= px and mx <= px + endBtn.w then
             game:switchPlayer()
+            if network.connected then network.send("END_TURN") end
             local winner = game:checkVictory()
             if winner then
                 game.winner = winner
