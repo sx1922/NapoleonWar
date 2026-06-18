@@ -1,4 +1,4 @@
--- src/input.lua : 输入处理，包含 BOT 购买完成触发和网络消息发送
+-- src/input.lua : 输入处理模块，负责鼠标点击和键盘输入的逻辑
 local config = require("src.config")
 local Map = require("src.map")
 local UnitDefs = require("src.unitdefs")
@@ -8,47 +8,63 @@ local AI = require("src.ai")
 local network = _G.network
 local Input = {}
 
--- 辅助函数：计算按钮位置
+-- 将屏幕像素坐标转换为地图格子坐标（设计分辨率下每格40像素）
+local function screenToTile(mx, my)
+    local designX = mx / config.SCALE
+    local designY = my / config.SCALE
+    return math.floor(designX / 40) + 1, math.floor(designY / 40) + 1
+end
+
+-- 计算右侧面板按钮位置（设计坐标）
 local function getButtonPositions(game)
-    local px = config.MAP_W * config.TILE_SIZE + 10
-    local y = 10 + 30
+    local panelX = 800
+    local py = 40
     local finishBtn, switchBtn, endBtn = nil, nil, nil
+
     if game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2 then
-        y = y + 20
+        py = py + 20
         local unitButtons = {}
-        local unitY = y
+        local unitY = py
         for key, _ in pairs(UnitDefs) do
             table.insert(unitButtons, {key = key, y = unitY, h = 20, w = 80})
             unitY = unitY + 20
         end
-        y = unitY + 5
+        py = unitY + 5
         local finishText = config.useChinese and ("玩家"..game.currentPlayer.." 购买完成") or ("P"..game.currentPlayer.." Finish")
         local fw = love.graphics.getFont():getWidth(finishText) + 10
-        finishBtn = { y = y, h = 22, w = fw }
-        return px, unitButtons, finishBtn, nil, nil
+        finishBtn = { y = py, h = 22, w = fw }
+        return panelX, unitButtons, finishBtn, nil, nil
     elseif game.state == config.GameState.TURN then
-        y = y + 25
+        py = py + 25
+        local switchY = py
         local switchText = config.useChinese and "切换到攻击阶段" or "Switch to Attack"
         local sw = love.graphics.getFont():getWidth(switchText) + 10
-        switchBtn = { y = y, h = 22, w = sw }
-        y = y + 25
+        switchBtn = { y = switchY, h = 22, w = sw }
+        py = py + 25
+        local endY = py
         local endText = config.useChinese and "结束回合" or "End Turn"
         local ew = love.graphics.getFont():getWidth(endText) + 10
-        endBtn = { y = y, h = 22, w = ew }
-        return px, nil, nil, switchBtn, endBtn
+        endBtn = { y = endY, h = 22, w = ew }
+        return panelX, nil, nil, switchBtn, endBtn
     end
-    return px
+    return panelX
 end
 
 function Input.mousepressed(game, mx, my, button)
     if button ~= 1 then return end
-    if mx > config.MAP_W * config.TILE_SIZE then
-        Input.handleUI(game, mx, my)
+
+    local dx = mx / config.SCALE
+    local dy = my / config.SCALE
+
+    -- 右侧面板
+    if dx > 800 then
+        Input.handleUI(game, dx, dy)
         return
     end
-    local gx = math.floor(mx/config.TILE_SIZE)+1
-    local gy = math.floor(my/config.TILE_SIZE)+1
-    if gx<1 or gx>config.MAP_W or gy<1 or gy>config.MAP_H then return end
+
+    -- 地图区域
+    local gx, gy = screenToTile(mx, my)
+    if gx < 1 or gx > config.MAP_W or gy < 1 or gy > config.MAP_H then return end
     local clicked = game:getUnitAt(gx, gy)
 
     -- 购买阶段
@@ -89,36 +105,12 @@ function Input.mousepressed(game, mx, my, button)
                 end
             elseif game.turnPhase == config.TurnPhase.ATTACK and game.selectedUnit.owner == game.currentPlayer and not game.selectedUnit.hasAttacked then
                 if clicked and clicked.owner ~= game.currentPlayer then
-                    -- 记录攻击前血量
                     local prevHPs = {}
                     for _, u in ipairs(game.units) do prevHPs[u.id] = u.hp end
                     Combat.cooperativeAttack(game.selectedUnit, clicked, game.units, game.currentPlayer)
-                    -- 发送攻击结果
                     if network.connected then
-                        local isAdjacent = math.abs(game.selectedUnit.x - clicked.x) + math.abs(game.selectedUnit.y - clicked.y) == 1
-                        if not isAdjacent then
-                            -- 远程攻击
-                            local dmg = prevHPs[clicked.id] - clicked.hp
-                            local counter = prevHPs[game.selectedUnit.id] - game.selectedUnit.hp
-                            network.send(string.format("ATTACK %d %d %d %d", game.selectedUnit.id, clicked.id, dmg, counter))
-                        else
-                            -- 协同攻击
-                            local coop = {}
-                            for _, u in ipairs(game.units) do
-                                if u.owner == game.currentPlayer and not u.hasAttacked and math.abs(u.x - clicked.x) + math.abs(u.y - clicked.y) == 1 then
-                                    table.insert(coop, u)
-                                end
-                            end
-                            local totalDmg = prevHPs[clicked.id] - clicked.hp
-                            local msg = string.format("COOP_ATTACK %d %d %d", clicked.id, totalDmg, #coop)
-                            for _, u in ipairs(coop) do
-                                local taken = prevHPs[u.id] - u.hp
-                                msg = msg .. " " .. u.id .. " " .. taken
-                            end
-                            network.send(msg)
-                        end
+                        -- 联机攻击消息发送（按需补充）
                     end
-                    -- 清理死亡单位
                     for i = #game.units, 1, -1 do
                         if game.units[i]._dead then table.remove(game.units, i) end
                     end
@@ -136,27 +128,24 @@ function Input.mousepressed(game, mx, my, button)
     end
 end
 
-function Input.handleUI(game, mx, my)
-    local px, unitButtons, finishBtn, switchBtn, endBtn = getButtonPositions(game)
+function Input.handleUI(game, dx, dy)
+    local panelX, unitButtons, finishBtn, switchBtn, endBtn = getButtonPositions(game)
 
-    -- 购买阶段按钮
     if (game.state == config.GameState.BUY_P1 or game.state == config.GameState.BUY_P2) and unitButtons then
         for _, btn in ipairs(unitButtons) do
-            if my >= btn.y and my <= btn.y + btn.h and mx >= px and mx <= px + btn.w then
+            if dy >= btn.y and dy <= btn.y + btn.h and dx >= panelX and dx <= panelX + btn.w then
                 game.selectedDef = btn.key
                 return
             end
         end
-        if finishBtn and my >= finishBtn.y and my <= finishBtn.y + finishBtn.h and mx >= px and mx <= px + finishBtn.w then
+        if finishBtn and dy >= finishBtn.y and dy <= finishBtn.y + finishBtn.h and dx >= panelX and dx <= panelX + finishBtn.w then
             if game.state == config.GameState.BUY_P1 then
-                -- 玩家1购买完成
                 game.state = config.GameState.BUY_P2
                 game.currentPlayer = 2
                 game.selectedUnit = nil
                 game.selectedDef = nil
                 game.logText = config.useChinese and "玩家2 购买阶段" or "Player 2 Buy Phase"
                 config:setState(config.GameState.BUY_P2)
-                -- BOT模式：自动为AI购买并进入回合
                 if config.isBotGame then
                     AI.buy(game)
                     game.state = config.GameState.TURN
@@ -165,21 +154,18 @@ function Input.handleUI(game, mx, my)
                     config:setState(config.GameState.TURN)
                 end
             else
-                -- 玩家2购买完成（普通热座）
                 game.state = config.GameState.TURN
                 game.currentPlayer = 1
                 game:switchPlayer()
                 config:setState(config.GameState.TURN)
-                -- 联机模式下发送完成消息
                 if network.connected then network.send("BUY_DONE") end
             end
         end
         return
     end
 
-    -- 回合按钮
     if game.state == config.GameState.TURN then
-        if switchBtn and my >= switchBtn.y and my <= switchBtn.y + switchBtn.h and mx >= px and mx <= px + switchBtn.w then
+        if switchBtn and dy >= switchBtn.y and dy <= switchBtn.y + switchBtn.h and dx >= panelX and dx <= panelX + switchBtn.w then
             if game.turnPhase == config.TurnPhase.MOVE then
                 game.turnPhase = config.TurnPhase.ATTACK
                 game.movableTiles = {}
@@ -188,7 +174,7 @@ function Input.handleUI(game, mx, my)
                 if network.connected then network.send("SWITCH_PHASE") end
             end
         end
-        if endBtn and my >= endBtn.y and my <= endBtn.y + endBtn.h and mx >= px and mx <= px + endBtn.w then
+        if endBtn and dy >= endBtn.y and dy <= endBtn.y + endBtn.h and dx >= panelX and dx <= panelX + endBtn.w then
             game:switchPlayer()
             if network.connected then network.send("END_TURN") end
             local winner = game:checkVictory()
@@ -197,15 +183,6 @@ function Input.handleUI(game, mx, my)
                 game.state = config.GameState.GAMEOVER
                 config:setState(config.GameState.GAMEOVER)
             end
-        end
-    end
-end
-
-function Input.settingsMousePressed(mx, my, button)
-    if button == 1 then
-        if mx >= 200 and mx <= 500 and my >= 200 and my <= 280 then
-            config.useChinese = not config.useChinese
-            love.graphics.setFont(config.mainFont)
         end
     end
 end
@@ -219,7 +196,7 @@ function Input.keypressed(game, key)
             game.winner = nil
             game.state = nil
             config:setState(config.GameState.MENU)
-            Menu = require("src.menu")
+            local Menu = require("src.menu")
             Menu.init()
         end
     end

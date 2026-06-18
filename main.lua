@@ -1,14 +1,11 @@
--- main.lua : 主入口，加载顺序确保 network 先于 menu 被设置
+-- main.lua : 主入口，负责初始化和主循环，其他模块通过 require 引入
 love.filesystem.setIdentity("NapoleonWar")
 package.path = package.path .. ";src/?.lua;mods/?.lua;dlc/?.lua"
 
 local config = require("src.config")
 local modloader = require("src.modloader")
-
--- 提前加载网络模块并设为全局，防止 menu.lua 中引用为 nil
 local network = require("src.network")
 _G.network = network
-
 local game = require("src.game")
 _G.game = game
 
@@ -26,9 +23,17 @@ function love.draw()
     game:draw()
 end
 
+-- 窗口大小变化时重新计算 UI 缩放
+function love.resize(w, h)
+    config:updateScale()
+end
+
+-- 鼠标事件：只处理左键，不再处理右键拖拽
 function love.mousepressed(x, y, button)
     game:mousepressed(x, y, button)
 end
+
+-- 移除 mousemoved / mousereleased / wheelmoved
 
 function love.keypressed(key)
     game:keypressed(key)
