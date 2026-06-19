@@ -113,11 +113,15 @@ function Config:init()
     -- 获取本机局域网IP（用于联机大厅显示）
     self.localIP = "127.0.0.1"
     local socket = require("socket")
-    local s = socket.udp()
-    s:setpeername("8.8.8.8", 80)
-    local ip, _ = s:getsockname()
-    if ip then self.localIP = ip end
-    s:close()
+    local ok, s = pcall(socket.udp)
+    if ok then
+        pcall(function()
+            s:setpeername("8.8.8.8", 80)
+            local ip, _ = s:getsockname()
+            if ip then self.localIP = ip end
+        end)
+        s:close()
+    end
 
     -- 根据当前窗口大小计算全局缩放系数
     self:updateScale()

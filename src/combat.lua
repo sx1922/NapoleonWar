@@ -1,3 +1,4 @@
+-- src/combat.lua : 攻击逻辑（火炮直射限制）
 local Map = require("src.map")
 
 local function getDistance(x1, y1, x2, y2)
@@ -39,32 +40,26 @@ function Combat.performAttack(attacker, defender, units)
         -- 火炮不能攻击建筑内单位
         if attacker.def.class == "artillery" and defender.isInBuilding then return end
 
-        local dmg = attacker.rangeDmgTable[dist] or 0
-        if dmg == 0 then return end
-
-        -- 友军误伤：检查路径上的己方单位（不包括攻击者和目标）
+        -- ====== 直射限制：路径上有任何单位（除攻击者和目标）则无法攻击 ======
         local lineCells = getLineCells(attacker.x, attacker.y, defender.x, defender.y)
         for _, cell in ipairs(lineCells) do
             for _, u in ipairs(units) do
                 if u.x == cell.x and u.y == cell.y then
-                    if u.owner == attacker.owner and u ~= attacker and u ~= defender then
-                        local friendDmg = dmg
-                        if u.isInBuilding then
-                            friendDmg = math.max(0, friendDmg - 10)
-                        end
-                        u.hp = u.hp - friendDmg
-                        if u.hp <= 0 then
-                            u._dead = true
-                        end
+                    if u ~= attacker and u ~= defender then
+                        -- 路径被阻挡，攻击无效，不消耗行动
+                        return
                     end
                 end
             end
         end
+        -- ================================================================
 
-        -- 目标伤害
-        local targetDmg = dmg
-        if defender.isInBuilding then targetDmg = math.max(0, targetDmg - 10) end
-        defender.hp = defender.hp - targetDmg
+        local dmg = attacker.rangeDmgTable[dist] or 0
+        if dmg == 0 then return end
+
+        -- 目标掩体减免
+        if defender.isInBuilding then dmg = math.max(0, dmg - 10) end
+        defender.hp = defender.hp - dmg
         if defender.hp <= 0 then defender._dead = true end
 
     else

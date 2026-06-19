@@ -1,10 +1,24 @@
--- src/ui.lua : 界面绘制模块，负责所有的视觉输出
+-- src/ui.lua : 界面绘制（攻击范围显示，贴图支持，移除切换攻击按钮）
 local config = require("src.config")
 local Map = require("src.map")
 local UnitDefs = require("src.unitdefs")
 local UI = {}
 
--- 辅助：绘制右侧面板按钮
+-- 贴图缓存
+local unitImages = {}
+
+function UI.preloadImages()
+    for key, def in pairs(UnitDefs) do
+        local path = "assets/unit_" .. key .. ".png"
+        local ok, img = pcall(love.graphics.newImage, path)
+        if ok then
+            unitImages[key] = img
+        else
+            unitImages[key] = nil
+        end
+    end
+end
+
 local function drawButton(text, px, py, width, isHighlight)
     local h = 22
     if isHighlight then
@@ -20,22 +34,21 @@ end
 function UI.draw(game)
     love.graphics.clear(0.2, 0.2, 0.2)
 
-    -- 全局 UI 缩放，内部坐标均为设计分辨率 1060x560
     love.graphics.push()
     love.graphics.scale(config.SCALE, config.SCALE)
 
-    -- ========== 绘制地图（不再应用 mapScale / mapOffset） ==========
+    -- ========== 绘制地图 ==========
     for y = 1, config.MAP_H do
         for x = 1, config.MAP_W do
             local rx = (x-1) * 40
             local ry = (y-1) * 40
             local t = Map.getTerrain(game.map, x, y)
             if t == 1 then
-                love.graphics.setColor(0.4, 0.6, 1.0)   -- 河流
+                love.graphics.setColor(0.4, 0.6, 1.0)
             elseif t == 2 then
-                love.graphics.setColor(0.6, 0.4, 0.2)   -- 建筑
+                love.graphics.setColor(0.6, 0.4, 0.2)
             else
-                love.graphics.setColor(0.2, 0.8, 0.3)   -- 陆地
+                love.graphics.setColor(0.2, 0.8, 0.3)
             end
             love.graphics.rectangle("fill", rx, ry, 39, 39)
 
@@ -54,48 +67,95 @@ function UI.draw(game)
                 love.graphics.rectangle("fill", rx, ry, 39, 39)
             end
 
+            -- 攻击范围高亮（选中己方未攻击单位时显示远程射程）
+            if game.selectedUnit and game.selectedUnit.owner == game.currentPlayer
+                and not game.selectedUnit.hasAttacked and game.selectedUnit.range > 0 then
+                local dist = math.abs(x - game.selectedUnit.x) + math.abs(y - game.selectedUnit.y)
+                if dist <= game.selectedUnit.range and dist > 0 then
+                    love.graphics.setColor(1, 0.3, 0.3, 0.25)
+                    love.graphics.rectangle("fill", rx, ry, 39, 39)
+                end
+            end
+
             love.graphics.setColor(0, 0, 0)
             love.graphics.rectangle("line", rx, ry, 40, 40)
         end
     end
 
-    -- 绘制单位（白色方框算子）
+    -- ========== 绘制单位（贴图或原始绘制） ==========
     love.graphics.setFont(config.mainFont)
     for _, u in ipairs(game.units) do
-        local cx = (u.x-1) * 40 + 20
-        local cy = (u.y-1) * 40 + 20
-
-        -- 白色方框背景
-        local ss = 24
-        love.graphics.setColor(1, 1, 1)
-        love.graphics.rectangle("fill", cx - ss/2, cy - ss/2, ss, ss)
-        love.graphics.setColor(0, 0, 0)
-        love.graphics.rectangle("line", cx - ss/2, cy - ss/2, ss, ss)
-
-        -- 内部符号（民兵为空）
-        if u.def.symbol ~= "" then
-            love.graphics.setColor(0, 0, 0)
-            love.graphics.printf(u.def.symbol, cx - ss/2, cy - ss/2 + 2, ss, "center")
+        local anim = nil
+        for _, a in ipairs(game.moveAnimations) do
+            if a.unit == u then anim = a; break end
+        end
+        local drawX, drawY
+        if anim then
+            local ix = anim.startX + (anim.targetX - anim.startX) * anim.progress
+            local iy = anim.startY + (anim.targetY - anim.startY) * anim.progress
+            drawX = (ix - 1) * 40 + 20
+            drawY = (iy - 1) * 40 + 20
+        else
+            drawX = (u.x - 1) * 40 + 20
+            drawY = (u.y - 1) * 40 + 20
         end
 
-        -- 血量数字
-        love.graphics.setColor(0, 0, 0)
-        love.graphics.print(u.hp, cx - 15, cy + 15)
+        local isPlayer1 = (u.owner == 1)
+        local hasActed = (u.movePoints < u.speed) or u.hasAttacked
 
-        -- 建筑内标记
+        -- 查找单位键名
+        local defKey = nil
+        for k, v in pairs(UnitDefs) do
+            if v == u.def then defKey = k; break end
+        end
+        local img = unitImages[defKey]
+
+        local ss = 24
+        if img then
+            local r, g, b = 1, 1, 1
+            if isPlayer1 then
+                if hasActed then r, g, b = 0.7, 0.7, 0.7 end
+            else
+                if hasActed then r, g, b = 0.85, 0.5, 0.5
+                else r, g, b = 1, 0.7, 0.7 end
+            end
+            love.graphics.setColor(r, g, b)
+            love.graphics.draw(img, drawX, drawY, 0, ss/img:getWidth(), ss/img:getHeight(),
+                               img:getWidth()/2, img:getHeight()/2)
+        else
+            local bgColor, borderColor
+            if isPlayer1 then
+                if hasActed then bgColor = {0.75, 0.75, 0.75}
+                else bgColor = {1, 1, 1} end
+                borderColor = {0, 0, 0}
+            else
+                if hasActed then bgColor = {0.9, 0.65, 0.65}
+                else bgColor = {0.95, 0.75, 0.75} end
+                borderColor = {0.7, 0.2, 0.2}
+            end
+            love.graphics.setColor(bgColor)
+            love.graphics.rectangle("fill", drawX - ss/2, drawY - ss/2, ss, ss)
+            love.graphics.setColor(borderColor)
+            love.graphics.rectangle("line", drawX - ss/2, drawY - ss/2, ss, ss)
+            if u.def.symbol ~= "" then
+                love.graphics.setColor(0, 0, 0)
+                love.graphics.printf(u.def.symbol, drawX - ss/2, drawY - ss/2 + 2, ss, "center")
+            end
+        end
+
+        love.graphics.setColor(0, 0, 0)
+        love.graphics.print(u.hp, drawX - 15, drawY + 15)
         if u.isInBuilding then
             love.graphics.setColor(1, 1, 0)
-            love.graphics.circle("line", cx, cy, 14)
+            love.graphics.circle("line", drawX, drawY, 14)
         end
-
-        -- 选中高亮
         if u == game.selectedUnit then
             love.graphics.setColor(1, 1, 0)
-            love.graphics.circle("line", cx, cy, 14)
+            love.graphics.circle("line", drawX, drawY, 14)
         end
     end
 
-    -- ========== 右侧信息面板 ==========
+    -- ========== 右侧信息面板（移除切换攻击按钮） ==========
     love.graphics.setColor(0, 0, 0, 0.7)
     local panelX = 800
     love.graphics.rectangle("fill", panelX-5, 0, 260, 560)
@@ -128,13 +188,7 @@ function UI.draw(game)
     end
 
     if game.state == config.GameState.TURN then
-        local phaseText = (game.turnPhase == config.TurnPhase.MOVE) and (config.useChinese and "移动阶段" or "Move") or (config.useChinese and "攻击阶段" or "Attack")
-        love.graphics.print("Phase: "..phaseText, panelX, py)
-        py = py + 25
-        local switchText = config.useChinese and "切换到攻击阶段" or "Switch to Attack"
-        local sw = love.graphics.getFont():getWidth(switchText) + 10
-        drawButton(switchText, panelX, py, sw, false)
-        py = py + 25
+        -- 不再显示阶段文字，直接放置结束回合按钮
         local endText = config.useChinese and "结束回合" or "End Turn"
         local ew = love.graphics.getFont():getWidth(endText) + 10
         drawButton(endText, panelX, py, ew, false)
@@ -148,7 +202,7 @@ function UI.draw(game)
     love.graphics.setColor(1, 1, 0)
     love.graphics.printf(game.logText, panelX, 500, 250, "left")
 
-    love.graphics.pop()   -- 弹出全局 UI 缩放
+    love.graphics.pop()
 end
 
 return UI

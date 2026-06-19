@@ -1,4 +1,4 @@
--- main.lua : 主入口，负责初始化和主循环，其他模块通过 require 引入
+-- main.lua : 主入口，负责初始化和主循环
 love.filesystem.setIdentity("NapoleonWar")
 package.path = package.path .. ";src/?.lua;mods/?.lua;dlc/?.lua"
 
@@ -6,12 +6,14 @@ local config = require("src.config")
 local modloader = require("src.modloader")
 local network = require("src.network")
 _G.network = network
+local UI = require("src.ui")
 local game = require("src.game")
 _G.game = game
 
 function love.load()
     config:init()
     modloader:loadAll()
+    UI.preloadImages()   -- 预加载贴图
     game:start()
 end
 
@@ -33,7 +35,9 @@ function love.mousepressed(x, y, button)
     game:mousepressed(x, y, button)
 end
 
--- 移除 mousemoved / mousereleased / wheelmoved
+function love.mousemoved(x, y, dx, dy)
+    game:mousemoved(x, y, dx, dy)
+end
 
 function love.keypressed(key)
     game:keypressed(key)

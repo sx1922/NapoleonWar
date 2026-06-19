@@ -1,4 +1,4 @@
--- src/game.lua : 核心游戏管理，集成联机、BOT、本地热座
+-- src/game.lua : 核心游戏管理（安全联机版，修复断线检测）
 local config = require("src.config")
 local Map = require("src.map")
 local Unit = require("src.unit")
@@ -25,6 +25,7 @@ Game.logText = ""
 Game.movableTiles = {}
 Game.moveCosts = {}
 Game.winner = nil
+Game.moveAnimations = {}
 
 function Game:start()
     Menu.init()
@@ -45,6 +46,7 @@ function Game:initGame()
     self.turnPhase = config.TurnPhase.MOVE
     self.logText = config.useChinese and "玩家1 购买阶段，点击单位并放置在左侧出生区" or "Player 1 Buy Phase, click unit then place on left zone"
     self.winner = nil
+    self.moveAnimations = {}
     config:setState(config.GameState.BUY_P1)
 end
 
@@ -63,11 +65,11 @@ function Game:initBotGame()
     self.turnPhase = config.TurnPhase.MOVE
     self.logText = config.useChinese and "玩家1 购买阶段，点击单位并放置在左侧出生区" or "Player 1 Buy Phase, click unit then place on left zone"
     self.winner = nil
+    self.moveAnimations = {}
     config:setState(config.GameState.BUY_P1)
     AI.reset()
 end
 
--- 查找单位
 function Game:getUnitAt(x, y)
     for _, u in ipairs(self.units) do
         if u.x == x and u.y == y then return u end
@@ -96,13 +98,27 @@ function Game:buyUnit(defKey, x, y)
     table.insert(self.units, u)
     self.logText = string.format("P%d bought %s", self.currentPlayer, config.useChinese and def.nameCN or def.nameEN)
     if network.connected then
-        network.send(string.format("BUY %s %d %d", defKey, x, y))
+        network.send(string.format("BUY %s %d %d", defKey, x, y), false)
     end
     return true
 end
 
--- 切换回合
+-- 切换回合（强制完成动画）
 function Game:switchPlayer()
+    for i = #self.moveAnimations, 1, -1 do
+        local anim = self.moveAnimations[i]
+        anim.unit.x = anim.targetX
+        anim.unit.y = anim.targetY
+        anim.unit.movePoints = anim.unit.movePoints - anim.cost
+        anim.unit.isMoving = false
+        if Map.getTerrain(self.map, anim.targetX, anim.targetY) == 2 and anim.unit.def.class == "infantry" then
+            anim.unit.isInBuilding = true
+        else
+            anim.unit.isInBuilding = false
+        end
+    end
+    self.moveAnimations = {}
+
     self.currentPlayer = self.currentPlayer == 1 and 2 or 1
     self.selectedUnit = nil
     self.movableTiles = {}
@@ -134,56 +150,151 @@ function Game:startNetGame()
     self.currentPlayer = 1
 end
 
--- 处理网络消息
+-- 处理网络消息（含校验）
 function Game:handleNetMessage(msg)
     local parts = {}
     for part in msg:gmatch("%S+") do table.insert(parts, part) end
     local cmd = parts[1]
+
+    -- ======== 基础校验：对方回合 ========
+    local isOpponentTurn = (network.myPlayerId ~= self.currentPlayer)
+
     if cmd == "HELO" then
         network.remoteName = parts[2] or "对方"
-    elseif cmd == "BUY" then
-        local defKey = parts[2]
-        local x = tonumber(parts[3])
-        local y = tonumber(parts[4])
-        self:netBuyUnit(defKey, x, y)
-    elseif cmd == "BUY_DONE" then
-        self:handleNetBuyDone()
-    elseif cmd == "MOVE" then
-        local uid = tonumber(parts[2])
-        local tx = tonumber(parts[3])
-        local ty = tonumber(parts[4])
-        local cost = tonumber(parts[5])
-        self:netMoveUnit(uid, tx, ty, cost)
-    elseif cmd == "ATTACK" then
-        local attId = tonumber(parts[2])
-        local defId = tonumber(parts[3])
-        local dmg = tonumber(parts[4])
-        local counter = tonumber(parts[5])
-        self:netAttack(attId, defId, dmg, counter)
-    elseif cmd == "COOP_ATTACK" then
-        local defId = tonumber(parts[2])
-        local totalDmg = tonumber(parts[3])
-        local num = tonumber(parts[4])
-        local idx = 5
-        local attIds, counters = {}, {}
-        for i = 1, num do
-            attIds[i] = tonumber(parts[idx]); idx = idx + 1
-            counters[i] = tonumber(parts[idx]); idx = idx + 1
+        if network.mode == "host" then
+            network.players[2] = { name = network.remoteName, side = 2 }
+            network.send("PLAYER_LIST" .. network:serializePlayerList(), false)
         end
-        self:netCoopAttack(defId, totalDmg, attIds, counters)
+    elseif cmd == "BUY" then
+        -- 仅购买阶段且对方回合才接受
+        if (self.state == config.GameState.BUY_P1 or self.state == config.GameState.BUY_P2) and isOpponentTurn then
+            local defKey = parts[2]
+            local x = tonumber(parts[3])
+            local y = tonumber(parts[4])
+            self:netBuyUnit(defKey, x, y)
+        end
+    elseif cmd == "BUY_DONE" then
+        if isOpponentTurn then
+            self:handleNetBuyDone()
+        end
+    elseif cmd == "MOVE" then
+        -- 仅回合阶段且对方回合
+        if self.state == config.GameState.TURN and isOpponentTurn then
+            local uid = tonumber(parts[2])
+            local tx = tonumber(parts[3])
+            local ty = tonumber(parts[4])
+            local cost = tonumber(parts[5])
+            self:netMoveUnit(uid, tx, ty, cost)
+        end
+    elseif cmd == "ATTACK" then
+        -- 仅回合阶段且对方回合
+        if self.state == config.GameState.TURN and isOpponentTurn then
+            local attId = tonumber(parts[2])
+            local defId = tonumber(parts[3])
+            local attacker = self:getUnitById(attId)
+            local defender = self:getUnitById(defId)
+            if attacker and defender and attacker.owner == self.currentPlayer and not attacker.hasAttacked then
+                Combat.performAttack(attacker, defender, self.units)
+                for i = #self.units, 1, -1 do
+                    if self.units[i]._dead then table.remove(self.units, i) end
+                end
+                local winner = self:checkVictory()
+                if winner then
+                    self.winner = winner
+                    self.state = config.GameState.GAMEOVER
+                    config:setState(config.GameState.GAMEOVER)
+                end
+            end
+        end
+    elseif cmd == "COOP_ATTACK" then
+        -- 仅回合阶段且对方回合
+        if self.state == config.GameState.TURN and isOpponentTurn then
+            local targetId = tonumber(parts[2])
+            local coopIds = {}
+            for i = 3, #parts do
+                table.insert(coopIds, tonumber(parts[i]))
+            end
+            local target = self:getUnitById(targetId)
+            if not target or target.owner ~= self.currentPlayer then return end
+            if #coopIds == 0 then return end
+            local first = self:getUnitById(coopIds[1])
+            if not first or first.owner == self.currentPlayer or first.hasAttacked then return end
+            local coop = {}
+            for _, id in ipairs(coopIds) do
+                local u = self:getUnitById(id)
+                if u and u.owner == first.owner and math.abs(u.x - target.x) + math.abs(u.y - target.y) == 1 and not u.hasAttacked then
+                    table.insert(coop, u)
+                end
+            end
+            if #coop > 0 then
+                Combat.cooperativeAttack(coop[1], target, self.units, first.owner)
+                for i = #self.units, 1, -1 do
+                    if self.units[i]._dead then table.remove(self.units, i) end
+                end
+                local winner = self:checkVictory()
+                if winner then
+                    self.winner = winner
+                    self.state = config.GameState.GAMEOVER
+                    config:setState(config.GameState.GAMEOVER)
+                end
+            end
+        end
     elseif cmd == "END_TURN" then
-        self:switchPlayer()
+        if self.state == config.GameState.TURN and isOpponentTurn then
+            self:switchPlayer()
+        end
     elseif cmd == "SWITCH_PHASE" then
-        self.turnPhase = config.TurnPhase.ATTACK
-        self.movableTiles = {}
-        self.selectedUnit = nil
+        if self.state == config.GameState.TURN and isOpponentTurn then
+            self.turnPhase = config.TurnPhase.ATTACK
+            self.movableTiles = {}
+            self.selectedUnit = nil
+        end
+    elseif cmd == "PLAYER_LIST" then
+        network.players = {}
+        local idx = 2
+        while idx < #parts do
+            local id = tonumber(parts[idx]); idx = idx + 1
+            local name = parts[idx]; idx = idx + 1
+            local side = tonumber(parts[idx]); idx = idx + 1
+            network.players[id] = { name = name, side = side }
+        end
+    elseif cmd == "KICK" then
+        local targetId = tonumber(parts[2])
+        if targetId == network.myPlayerId then
+            network.stop()
+            config:setState(config.GameState.MENU)
+            Menu.init()
+            Menu.errorMsg = "你已被房主踢出"
+        end
+    elseif cmd == "SWITCH_SIDE" then
+        if network.myPlayerId == 1 then
+            network.myPlayerId = 2
+        else
+            network.myPlayerId = 1
+        end
+        if network.players then
+            for _, p in pairs(network.players) do
+                p.side = p.side == 1 and 2 or 1
+            end
+        end
+    elseif cmd == "START_GAME" then
+        if config.currentState == config.GameState.NET_LOBBY or config.currentState == config.GameState.NET_WAIT then
+            self:startNetGame()
+        end
     end
+    -- PING 和 ACK 在 network.lua 内部处理，不会到达这里
 end
 
--- 网络接收购买单位
+-- 网络接收购买单位（已验证资金）
 function Game:netBuyUnit(defKey, x, y)
     local def = UnitDefs[defKey]
     if not def then return end
+    -- 验证资金、位置、是否已有单位、地形限制
+    if self.funds[self.currentPlayer] < def.cost then return end
+    if not Map.isStartZone(x, y, self.currentPlayer) then return end
+    if self:getUnitAt(x, y) then return end
+    if Map.getTerrain(self.map, x, y) == 2 and def.class ~= "infantry" then return end
+    self.funds[self.currentPlayer] = self.funds[self.currentPlayer] - def.cost
     local u = Unit.new(def, self.currentPlayer, x, y)
     u.map = self.map
     if Map.getTerrain(self.map, x, y) == 2 then u.isInBuilding = true end
@@ -204,47 +315,17 @@ function Game:handleNetBuyDone()
     end
 end
 
--- 网络移动
+-- 网络移动：使用动画（已验证移动力与目标位置）
 function Game:netMoveUnit(uid, tx, ty, cost)
     local unit = self:getUnitById(uid)
-    if not unit then return end
-    unit.movePoints = unit.movePoints - cost
-    unit.x = tx
-    unit.y = ty
-    if Map.getTerrain(self.map, tx, ty) == 2 and unit.def.class == "infantry" then
-        unit.isInBuilding = true
-    else
-        unit.isInBuilding = false
-    end
-end
-
--- 网络攻击
-function Game:netAttack(attId, defId, dmg, counter)
-    local att = self:getUnitById(attId)
-    local def = self:getUnitById(defId)
-    if att and def then
-        def.hp = def.hp - dmg
-        att.hp = att.hp - counter
-        att.hasAttacked = true
-        if def.hp <= 0 then self:removeUnit(def) end
-        if att.hp <= 0 then self:removeUnit(att) end
-    end
-end
-
--- 网络协同攻击
-function Game:netCoopAttack(defId, totalDmg, attIds, counters)
-    local def = self:getUnitById(defId)
-    if not def then return end
-    def.hp = def.hp - totalDmg
-    for i, id in ipairs(attIds) do
-        local att = self:getUnitById(id)
-        if att then
-            att.hp = att.hp - counters[i]
-            att.hasAttacked = true
-            if att.hp <= 0 then self:removeUnit(att) end
-        end
-    end
-    if def.hp <= 0 then self:removeUnit(def) end
+    if not unit or unit.owner == self.currentPlayer then return end
+    -- 验证移动力
+    if unit.movePoints < cost then return end
+    -- 验证目标位置在可达范围内
+    local movableTiles, moveCosts = Move.calcMovableTiles(unit, self.units, self.turnPhase, self.currentPlayer)
+    if not movableTiles[ty] or not movableTiles[ty][tx] then return end
+    if moveCosts[ty][tx] ~= cost then return end
+    self:requestMove(unit, tx, ty, cost)
 end
 
 -- 移除单位
@@ -254,10 +335,37 @@ function Game:removeUnit(u)
     end
 end
 
--- 每帧更新（网络 + BOT）
+-- 请求移动（生成动画）
+function Game:requestMove(unit, tx, ty, cost)
+    if unit.movePoints < cost then return false end
+    if self:getUnitAt(tx, ty) then return false end
+    for i = #self.moveAnimations, 1, -1 do
+        if self.moveAnimations[i].unit == unit then
+            table.remove(self.moveAnimations, i)
+            break
+        end
+    end
+    unit.isMoving = true
+    table.insert(self.moveAnimations, {
+        unit = unit,
+        startX = unit.x,
+        startY = unit.y,
+        targetX = tx,
+        targetY = ty,
+        progress = 0,
+        cost = cost
+    })
+    return true
+end
+
+-- 每帧更新（网络 + BOT + 动画 + 菜单更新）
 function Game:update(dt)
-    -- 网络消息接收
-    if config.currentState == config.GameState.NET_WAIT or
+    if config.currentState == config.GameState.NET_LOBBY then
+        Menu.updateNetLobby(dt)
+    end
+
+    if config.currentState == config.GameState.NET_LOBBY or
+       config.currentState == config.GameState.NET_WAIT or
        config.currentState == config.GameState.NET_PLAY then
         network.receive()
         while #network.messageQueue > 0 do
@@ -270,9 +378,37 @@ function Game:update(dt)
         end
     end
 
-    -- BOT 更新
+    -- 断线检测：只针对正在对战或等待的联机状态，不包括联机大厅（NET_LOBBY）
+    if (config.currentState == config.GameState.NET_PLAY or
+        config.currentState == config.GameState.NET_WAIT)
+        and not network.connected then
+        config:setState(config.GameState.MENU)
+        Menu.init()
+        if not Menu.errorMsg then
+            Menu.errorMsg = "连接已断开"
+        end
+    end
+
     if config.isBotGame then
         AI.update(self, dt)
+    end
+
+    for i = #self.moveAnimations, 1, -1 do
+        local anim = self.moveAnimations[i]
+        anim.progress = anim.progress + dt * 2
+        if anim.progress >= 1 then
+            anim.progress = 1
+            anim.unit.x = anim.targetX
+            anim.unit.y = anim.targetY
+            anim.unit.movePoints = anim.unit.movePoints - anim.cost
+            anim.unit.isMoving = false
+            if Map.getTerrain(self.map, anim.targetX, anim.targetY) == 2 and anim.unit.def.class == "infantry" then
+                anim.unit.isInBuilding = true
+            else
+                anim.unit.isInBuilding = false
+            end
+            table.remove(self.moveAnimations, i)
+        end
     end
 end
 
@@ -288,7 +424,11 @@ function Game:draw()
     elseif state == config.GameState.GAME_MENU then
         Menu.drawGameMenu()
     elseif state == config.GameState.NET_LOBBY then
-        Menu.drawNetLobby()
+        if Menu.inRoom then
+            Menu.drawNetRoom()
+        else
+            Menu.drawNetLobby()
+        end
     elseif state == config.GameState.NET_WAIT then
         Menu.drawNetWait()
     elseif state == config.GameState.BUY_P1 or state == config.GameState.BUY_P2 or
@@ -310,7 +450,11 @@ function Game:mousepressed(mx, my, button)
     elseif state == config.GameState.GAME_MENU then
         Menu.mousepressedGameMenu(mx, my, button)
     elseif state == config.GameState.NET_LOBBY then
-        Menu.mousepressedNetLobby(mx, my, button)
+        if Menu.inRoom then
+            Menu.mousepressedNetRoom(mx, my, button)
+        else
+            Menu.mousepressedNetLobby(mx, my, button)
+        end
     elseif state == config.GameState.NET_WAIT then
         Menu.mousepressedNetWait(mx, my, button)
     else
@@ -319,6 +463,11 @@ function Game:mousepressed(mx, my, button)
         end
         Input.mousepressed(self, mx, my, button)
     end
+end
+
+-- 鼠标移动事件
+function Game:mousemoved(mx, my, dx, dy)
+    Menu.mousemoved(mx, my)
 end
 
 -- 键盘事件
@@ -333,11 +482,16 @@ function Game:keypressed(key)
     elseif state == config.GameState.GAME_MENU then
         Menu.keypressedGameMenu(key)
     elseif state == config.GameState.NET_LOBBY then
-        Menu.keypressedNetLobby(key)
+        if Menu.inRoom then
+            Menu.keypressedNetRoom(key)
+        else
+            Menu.keypressedNetLobby(key)
+        end
     elseif state == config.GameState.NET_WAIT then
         Menu.keypressedNetWait(key)
     else
         if key == "escape" then
+            config.previousState = config.currentState
             Menu.selection = 1
             config:setState(config.GameState.GAME_MENU)
         else

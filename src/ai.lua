@@ -1,10 +1,9 @@
--- src/ai.lua : BOT 决策模块（简单AI）
+-- src/ai.lua : BOT 决策模块（简单AI），移动时使用动画
 local config = require("src.config")
 local Map = require("src.map")
 local Move = require("src.move")
 local Combat = require("src.combat")
 local UnitDefs = require("src.unitdefs")
-
 
 local AI = {}
 AI.step = 0          -- 当前步骤：1=buy, 2=move, 3=attack, 4=end
@@ -53,13 +52,9 @@ function AI.buy(game)
     game.state = config.GameState.TURN
     game.currentPlayer = 1
     game:switchPlayer()    -- 玩家1先手，但AI是玩家2，需要等玩家1完成后再动
-    -- 注意：这里AI是P2，购买阶段结束后，AI的回合在玩家1之后
-    -- 实际流程：AI购买完成后，进入回合，玩家1先动，AI后续行动由update触发
-    -- 因此这里只是AI的购买步骤，之后由玩家1操作，玩家1结束回合后AI行动。
-    -- 但为了顺序，在initBotGame中调整。
 end
 
--- 移动阶段：每个AI单位向最近敌人移动一步
+-- 移动阶段：每个AI单位向最近敌人移动一步（使用动画）
 function AI.move(game)
     local myUnits = {}
     for _, u in ipairs(game.units) do
@@ -103,7 +98,11 @@ function AI.move(game)
                 end
             end
             if bestTile then
-                Move.executeMove(unit, bestTile.x, bestTile.y, costs)
+                local cost = costs[bestTile.y] and costs[bestTile.y][bestTile.x]
+                if cost then
+                    -- 使用动画移动
+                    game:requestMove(unit, bestTile.x, bestTile.y, cost)
+                end
             end
         end
     end
@@ -124,13 +123,11 @@ function AI.attack(game)
                 local dist = math.abs(unit.x - enemy.x) + math.abs(unit.y - enemy.y)
                 local canAttack = false
                 if unit.range > 0 and dist <= unit.range then
-                    -- 远程攻击额外检查（河流等由Combat处理）
                     canAttack = true
                 elseif dist == 1 then
                     canAttack = true
                 end
                 if canAttack then
-                    -- 暂时只用单体攻击，不协同
                     Combat.performAttack(unit, enemy, game.units)
                     -- 清理死亡单位
                     for i = #game.units, 1, -1 do
@@ -153,6 +150,9 @@ function AI.update(game, dt)
     -- 只在AI回合且游戏状态为TURN时运行
     if game.state ~= config.GameState.TURN or game.currentPlayer ~= 2 then return end
     if not config.isBotGame then return end
+
+    -- 如果有移动动画正在播放，则等待，防止 AI 在动画期间误操作
+    if #game.moveAnimations > 0 then return end
 
     AI.timer = AI.timer + dt
     if AI.timer < AI.delay then return end
@@ -190,7 +190,6 @@ function AI.update(game, dt)
     elseif AI.step == 2 then
         -- 攻击
         AI.attack(game)
-        -- 攻击后可能仍有单位可以攻击，但为了简单，直接结束攻击阶段
         AI.step = 3
     elseif AI.step == 3 then
         -- 结束回合
