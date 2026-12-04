@@ -1,9 +1,10 @@
--- src/ai.lua : BOT 决策模块（简单AI），移动时使用动画
+-- src/ai.lua : BOT 决策模块（内置简单AI，支持模组自定义AI）
 local config = require("src.config")
 local Map = require("src.map")
 local Move = require("src.move")
 local Combat = require("src.combat")
 local UnitDefs = require("src.unitdefs")
+local ModLoader = require("src.modloader")
 
 local AI = {}
 AI.step = 0          -- 当前步骤：1=buy, 2=move, 3=attack, 4=end
@@ -14,6 +15,8 @@ AI.delay = 0.5       -- 每个动作间隔秒数
 function AI.reset()
     AI.step = 0
     AI.timer = 0
+    AI.customFailed = false
+    AI.delay = config.aiDelay or 0.5
 end
 
 -- 购买阶段：随机购买单位，直到资金不够或买满4个
@@ -54,7 +57,22 @@ function AI.buy(game)
     game:switchPlayer()    -- 玩家1先手，但AI是玩家2，需要等玩家1完成后再动
 end
 
+-- 目标感知（P1）：防守型 AI 的防守锚点（关卡目标格，如桥头）与其距离
+local function focusAnchor(game, unit)
+    local focus = game.aiFocus
+    if not focus or focus.mode ~= "defensive" or not focus.tiles or #focus.tiles == 0 then
+        return nil
+    end
+    local best, bestDist = nil, math.huge
+    for _, t in ipairs(focus.tiles) do
+        local d = math.abs(unit.x - t.x) + math.abs(unit.y - t.y)
+        if d < bestDist then bestDist, best = d, t end
+    end
+    return best, bestDist
+end
+
 -- 移动阶段：每个AI单位向最近敌人移动一步（使用动画）
+-- 防守型（game.aiFocus）改为：无近敌时回防目标格、已在目标格则驻守；炮兵始终与敌人保持距离
 function AI.move(game)
     local myUnits = {}
     for _, u in ipairs(game.units) do
@@ -85,23 +103,38 @@ function AI.move(game)
         if nearest then
             -- 计算可达格子
             local tiles, costs = Move.calcMovableTiles(unit, game.units, config.TurnPhase.MOVE, 2)
-            -- 找离敌人最近的可达格子
-            local bestTile = nil
-            local bestDist = math.huge
-            for y, row in pairs(tiles) do
-                for x, _ in pairs(row) do
-                    local d = math.abs(x - nearest.x) + math.abs(y - nearest.y)
-                    if d < bestDist then
-                        bestDist = d
-                        bestTile = {x = x, y = y}
+            -- 目标点：默认追击最近敌人；防守型在无敌情压力时回防锚点（炮兵始终偏向锚点/远距）
+            local tx, ty = nearest.x, nearest.y
+            local artillery = unit.def.class == "artillery"
+            local anchor, anchorDist = focusAnchor(game, unit)
+            if anchor and (minDist > 2 or artillery) then
+                tx, ty = anchor.x, anchor.y
+            end
+            -- 已在锚点且无近敌：原地驻守（避免来回蹭动）
+            local hold = anchor and anchorDist == 0 and minDist > 2
+            if not hold then
+                local bestTile = nil
+                local bestDist = math.huge
+                for y, row in pairs(tiles) do
+                    for x, _ in pairs(row) do
+                        local d = math.abs(x - tx) + math.abs(y - ty)
+                        if artillery then
+                            -- 炮兵避免被贴身：靠近敌人的格子加权
+                            local de = math.abs(x - nearest.x) + math.abs(y - nearest.y)
+                            if de < 2 then d = d + 10 end
+                        end
+                        if d < bestDist then
+                            bestDist = d
+                            bestTile = {x = x, y = y}
+                        end
                     end
                 end
-            end
-            if bestTile then
-                local cost = costs[bestTile.y] and costs[bestTile.y][bestTile.x]
-                if cost then
-                    -- 使用动画移动
-                    game:requestMove(unit, bestTile.x, bestTile.y, cost)
+                if bestTile then
+                    local cost = costs[bestTile.y] and costs[bestTile.y][bestTile.x]
+                    if cost then
+                        -- 使用动画移动
+                        game:requestMove(unit, bestTile.x, bestTile.y, cost)
+                    end
                 end
             end
         end
@@ -130,9 +163,7 @@ function AI.attack(game)
                 if canAttack then
                     Combat.performAttack(unit, enemy, game.units)
                     -- 清理死亡单位
-                    for i = #game.units, 1, -1 do
-                        if game.units[i]._dead then table.remove(game.units, i) end
-                    end
+                    game:cleanupDead()
                     break   -- 每个单位只攻击一次
                 end
             end
@@ -145,7 +176,7 @@ function AI.endTurn(game)
     game:switchPlayer()
 end
 
--- 在update中调用，分步执行
+-- 在update中调用，分步执行（模组提供自定义AI时优先使用自定义AI）
 function AI.update(game, dt)
     -- 只在AI回合且游戏状态为TURN时运行
     if game.state ~= config.GameState.TURN or game.currentPlayer ~= 2 then return end
@@ -154,9 +185,27 @@ function AI.update(game, dt)
     -- 如果有移动动画正在播放，则等待，防止 AI 在动画期间误操作
     if #game.moveAnimations > 0 then return end
 
+    local custom = ModLoader:getCustomAI()
+
     AI.timer = AI.timer + dt
-    if AI.timer < AI.delay then return end
+    if AI.timer < (config.aiDelay or AI.delay) then return end
     AI.timer = 0
+
+    -- 自定义 AI：以 (game, dt) 调用，出错则退回内置 AI
+    if custom and not AI.customFailed then
+        local fn = type(custom) == "function" and custom or custom.update
+        if fn then
+            local ok, err = pcall(fn, game, dt)
+            if ok then
+                return
+            else
+                AI.customFailed = true
+                print("[AI] 自定义AI出错，退回内置AI: " .. tostring(err))
+            end
+        else
+            AI.customFailed = true
+        end
+    end
 
     if AI.step == 0 then
         -- 开始AI回合，清空选择
@@ -198,9 +247,7 @@ function AI.update(game, dt)
         -- 检查胜负
         local winner = game:checkVictory()
         if winner then
-            game.winner = winner
-            game.state = config.GameState.GAMEOVER
-            config:setState(config.GameState.GAMEOVER)
+            game:setGameOver(winner)
         end
     end
 end

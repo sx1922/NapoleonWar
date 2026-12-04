@@ -5,6 +5,25 @@ Unit.__index = Unit
 
 local nextId = 1   -- 全局递增 ID
 
+function Unit.resetIds()
+    nextId = 1
+end
+
+-- 恢复快照/存档后，保证后续新单位 ID 不会与已恢复的 ID 冲突
+function Unit.ensureNextId(minId)
+    minId = tonumber(minId) or 0
+    if minId >= nextId then nextId = minId + 1 end
+end
+
+function Unit.getNextId()
+    return nextId
+end
+
+function Unit.setNextId(n)
+    n = tonumber(n) or 0
+    if n > nextId then nextId = n end
+end
+
 function Unit.new(def, owner, x, y)
     local u = setmetatable({}, Unit)
     u.def = def

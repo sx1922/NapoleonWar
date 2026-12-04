@@ -16,7 +16,8 @@ local UnitDefs = {
         nameCN="近卫军", nameEN="Guards",
         cost=50, speed=3, hp=60,
         melee=25, rangeDmg={[1]=15,[2]=10}, range=2,
-        class="infantry", color={0.8,0.2,0.2}, symbol="✱"
+        class="infantry", color={0.8,0.2,0.2}, symbol="✱",
+        guardRiver=true
     },
     light_cav = {
         nameCN="轻骑兵", nameEN="Light Cav",

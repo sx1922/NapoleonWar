@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Napoleon War · 拿破仑战争 — 回合制战术兵棋</title>
+  <meta name="description" content="Napoleon War（拿破仑战争）是一款基于 LÖVE 的拿破仑时代双人回合制战术兵棋。指挥线列步兵、骑兵与火炮，在方格战场上利用地形、掩体与协同进攻赢得胜利。支持本地热座、BOT、局域网联机、战役模式与模组扩展。">
+  <meta name="theme-color" content="#0a0d10">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
+  <script defer src="sim.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="scroll-progress" data-progress aria-hidden="true"></div>
+
+  <header class="site-header" data-header>
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="Napoleon War 首页">
+        <img src="assets/icon.png" alt="" width="34" height="34">
+        <span class="brand-text">
+          <strong>NAPOLEON WAR</strong>
+          <small>拿破仑战争</small>
+        </span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span class="nav-toggle-line"></span>
+        <span class="nav-toggle-line"></span>
+        <span class="visually-hidden">打开导航</span>
+      </button>
+
+      <nav class="nav" id="site-nav" aria-label="主导航" data-nav>
+        <a href="#battlefield">战场</a>
+        <a href="#demo">推演</a>
+        <a href="#units">兵种</a>
+        <a href="#campaign">战役</a>
+        <a href="#multiplayer">联机</a>
+        <a href="#modding">模组</a>
+        <a href="changelog.html">更新</a>
+        <a class="nav-cta" href="#download">下载</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-map" aria-hidden="true"></div>
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="hero-embers" data-embers aria-hidden="true"></div>
+      <div class="container hero-inner">
+        <div class="hero-copy" data-reveal>
+          <p class="eyebrow"><span class="eyebrow-rule"></span>TACTICAL WARGAME · 1803—1815</p>
+          <h1 id="hero-title" class="hero-title">
+            <span>NAPOLEON</span>
+            <span class="outline">WAR</span>
+          </h1>
+          <p class="hero-cn">拿破仑战争</p>
+          <p class="hero-lede">在方格战场上调度线列步兵、骑兵与火炮。地形、掩体、视线与协同进攻，决定谁能写下下一页战史。</p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="download/NapoleonWar_Setup_1.9.0.exe" download>
+              下载游戏
+              <span class="btn-note">.exe 安装包 · 19.2 MB</span>
+            </a>
+            <a class="btn btn-ghost" href="#demo">
+              进入推演
+              <span class="btn-note">1 分钟</span>
+            </a>
+          </div>
+
+          <ul class="hero-meta" aria-label="游戏信息">
+            <li>Windows 10+</li>
+            <li>独立 EXE</li>
+            <li>中 / EN</li>
+            <li>本地双人 · 联机</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual" data-reveal>
+          <div class="field-card">
+            <div class="field-card-bar">
+              <span>FIELD REPORT</span>
+              <span>NO. 01</span>
+            </div>
+            <button class="shot-button" type="button" data-lightbox="assets/battle.png" aria-label="放大查看战场截图">
+              <img src="assets/battle_map.png" alt="拿破仑战争战场截图：方格地图上的步兵、骑兵与火炮" width="772" height="540" loading="eager">
+            </button>
+            <div class="field-card-bar field-card-foot">
+              <span>经典战场 · 第 1 回合</span>
+              <span>1805</span>
+            </div>
+          </div>
+
+          <div class="unit-strip" aria-label="兵种剪影">
+            <span class="unit-chip"><img src="assets/unit_line_inf.png" alt="" loading="lazy"><em>步兵</em></span>
+            <span class="unit-chip"><img src="assets/unit_cavalry.png" alt="" loading="lazy"><em>骑兵</em></span>
+            <span class="unit-chip"><img src="assets/unit_cannon_8.png" alt="" loading="lazy"><em>火炮</em></span>
+          </div>
+
+          <p class="hero-note">拖动、包抄、集火。<br>每一次命令都会留在战史上。</p>
+        </div>
+      </div>
+
+      <p class="hero-coordinates" aria-hidden="true">48°51′N · 2°21′E</p>
+    </section>
+
+    <div class="unit-ribbon" aria-hidden="true">
+      <div class="unit-ribbon-track">
+        <span>LINE INFANTRY</span><span>LIGHT CAVALRY</span><span>12-PDR</span><span>GUARDS</span><span>MILITIA</span><span>8-PDR</span><span>HEAVY CAVALRY</span><span>4-PDR</span>
+        <span>LINE INFANTRY</span><span>LIGHT CAVALRY</span><span>12-PDR</span><span>GUARDS</span><span>MILITIA</span><span>8-PDR</span><span>HEAVY CAVALRY</span><span>4-PDR</span>
+      </div>
+    </div>
+
+    <section class="stat-band" aria-label="游戏数据">
+      <div class="container stat-grid">
+        <div class="stat" data-reveal><strong data-count="21">21</strong><span>战役关卡</span></div>
+        <div class="stat" data-reveal><strong data-count="10">10</strong><span>自由对战地图</span></div>
+        <div class="stat" data-reveal><strong data-count="9">9</strong><span>兵种单位</span></div>
+        <div class="stat" data-reveal><strong data-count="2">2</strong><span>人实时联机</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="battlefield" aria-labelledby="battlefield-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="section-index">01 / THE BATTLEFIELD</span>
+          <h2 id="battlefield-title">每一次移动，<br>都是一次下注</h2>
+          <p class="section-lede">没有骰子，没有迷雾里的运气。你看到的就是全部战场——但如何排兵、何时推进、先打哪一支部队，决定了整条战线的命运。</p>
+        </div>
+
+        <div class="battle-layout">
+          <div class="battle-features">
+            <article class="feature" data-reveal>
+              <span class="feature-no">A</span>
+              <div>
+                <h3>地形会替你作战</h3>
+                <p>河流拖慢脚步，建筑提供掩体，远程攻击需要视线。把敌人逼进不利地形，比多带一门炮更有价值。</p>
+              </div>
+            </article>
+            <article class="feature" data-reveal>
+              <span class="feature-no">B</span>
+              <div>
+                <h3>协同进攻</h3>
+                <p>相邻友军可以共同发起攻击。先手削弱，再补上最后一击；包围与集火，是击溃精锐的最短路径。</p>
+              </div>
+            </article>
+            <article class="feature" data-reveal>
+              <span class="feature-no">C</span>
+              <div>
+                <h3>兵种相克</h3>
+                <p>线列步兵稳住阵线，骑兵寻找侧翼，火炮在安全距离点名。没有无敌的单位，只有被放错位置的单位。</p>
+              </div>
+            </article>
+          </div>
+
+          <aside class="battle-quote" data-reveal>
+            <p class="quote-mark" aria-hidden="true">“</p>
+            <blockquote>战场是一张棋盘，<br>但棋子会流血。</blockquote>
+            <p class="quote-source">— 战场手记 · 第 1 页</p>
+            <div class="quote-rules">
+              <span>近战 / 远程 / 反击</span>
+              <span>掩体 / 河流 / 视线</span>
+              <span>协同 / 包围 / 击溃</span>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-demo" id="demo" aria-labelledby="demo-title">
+      <div class="container">
+        <div class="section-head section-head-row" data-reveal>
+          <div>
+            <span class="section-index">02 / FIELD SIMULATION</span>
+            <h2 id="demo-title">先下第一步棋</h2>
+          </div>
+          <p class="section-lede">点击法军单位查看移动范围，再点高亮格移动；进入攻击范围后点击敌军，试一次真实的伤害结算。这只是一个沙盘，但规则来自游戏。</p>
+        </div>
+
+        <div class="sim" data-sim>
+          <div class="sim-board-wrap">
+            <div class="sim-board" data-sim-board role="grid" aria-label="战术推演棋盘"></div>
+            <div class="sim-legend" aria-hidden="true">
+              <span><i class="legend-swatch legend-move"></i>可移动</span>
+              <span><i class="legend-swatch legend-attack"></i>可攻击</span>
+              <span><i class="legend-swatch legend-water"></i>河流</span>
+              <span><i class="legend-swatch legend-building"></i>建筑</span>
+            </div>
+          </div>
+
+          <aside class="sim-panel">
+            <div class="sim-head">
+              <span>FIELD SIMULATION</span>
+              <span data-sim-turn>第 1 回合</span>
+            </div>
+            <div class="sim-unit" data-sim-info>
+              <p class="sim-placeholder">选择一支法军单位开始推演。</p>
+            </div>
+            <p class="sim-status" data-sim-status aria-live="polite">点击左侧蓝色单位，查看它的移动与攻击范围。</p>
+            <div class="sim-actions">
+              <button class="sim-button" type="button" data-sim-reset>重置推演</button>
+              <button class="sim-button sim-button-accent" type="button" data-sim-auto>自动演示</button>
+            </div>
+            <p class="sim-note">沙盘数值取自游戏内的线列步兵、轻骑兵与火炮；地形消耗简化处理。</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-units" id="units" aria-labelledby="units-title">
+      <div class="container">
+        <div class="section-head section-head-row" data-reveal>
+          <div>
+            <span class="section-index">03 / ORDER OF BATTLE</span>
+            <h2 id="units-title">九类兵种，<br>一套克制关系</h2>
+          </div>
+          <p class="section-lede">从廉价的民兵到昂贵的 12 磅炮，每一个单位都有自己的位置。选错兵种不会立刻输，但会慢慢丢掉整条战线。</p>
+        </div>
+
+        <div class="filters" role="group" aria-label="按兵种筛选" data-reveal>
+          <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button class="filter" type="button" data-filter="infantry" aria-pressed="false">步兵</button>
+          <button class="filter" type="button" data-filter="cavalry" aria-pressed="false">骑兵</button>
+          <button class="filter" type="button" data-filter="artillery" aria-pressed="false">火炮</button>
+        </div>
+
+        <div class="unit-grid" data-unit-grid>
+          <article class="unit-card" data-class="infantry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_line_inf.png" alt="线列步兵图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">步兵</span><span class="unit-cost">$20</span></div>
+              <h3>线列步兵 <small>Line Infantry</small></h3>
+              <p>战场的中坚。能稳住阵线，也能在近距离倾泻火力。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>50</dd></div>
+                <div><dt>移动</dt><dd>3</dd></div>
+                <div><dt>近战</dt><dd>20</dd></div>
+                <div><dt>射程</dt><dd>2</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="infantry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_militia.png" alt="民兵图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">步兵</span><span class="unit-cost">$10</span></div>
+              <h3>民兵 <small>Militia</small></h3>
+              <p>廉价的填线部队。守住阵地、拖延时间，就是它们的胜利。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>40</dd></div>
+                <div><dt>移动</dt><dd>2</dd></div>
+                <div><dt>近战</dt><dd>15</dd></div>
+                <div><dt>射程</dt><dd>1</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="infantry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_guard.png" alt="近卫军图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">精锐步兵</span><span class="unit-cost">$50</span></div>
+              <h3>近卫军 <small>Guards</small></h3>
+              <p>精锐中的精锐。渡河近战不受额外惩罚，适合啃硬骨头。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>60</dd></div>
+                <div><dt>移动</dt><dd>3</dd></div>
+                <div><dt>近战</dt><dd>25</dd></div>
+                <div><dt>射程</dt><dd>2</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="cavalry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_light_cav.png" alt="轻骑兵图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">骑兵</span><span class="unit-cost">$30</span></div>
+              <h3>轻骑兵 <small>Light Cavalry</small></h3>
+              <p>五格移动的追击者。绕后、抢点、收割残血，来去如风。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>40</dd></div>
+                <div><dt>移动</dt><dd>5</dd></div>
+                <div><dt>近战</dt><dd>20</dd></div>
+                <div><dt>射程</dt><dd>0</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="cavalry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_cavalry.png" alt="骑兵图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">骑兵</span><span class="unit-cost">$40</span></div>
+              <h3>骑兵 <small>Cavalry</small></h3>
+              <p>正面冲击的决胜力量。用一次漂亮的冲锋撕开对手的防线。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>50</dd></div>
+                <div><dt>移动</dt><dd>4</dd></div>
+                <div><dt>近战</dt><dd>30</dd></div>
+                <div><dt>射程</dt><dd>0</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="cavalry" data-reveal>
+            <div class="unit-art"><img src="assets/unit_heavy_cav.png" alt="重骑兵图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">骑兵</span><span class="unit-cost">$60</span></div>
+              <h3>重骑兵 <small>Heavy Cavalry</small></h3>
+              <p>重甲与高近战。冲进去，把敌人的阵型撞出一个缺口。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>70</dd></div>
+                <div><dt>移动</dt><dd>3</dd></div>
+                <div><dt>近战</dt><dd>40</dd></div>
+                <div><dt>射程</dt><dd>0</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="artillery" data-reveal>
+            <div class="unit-art"><img src="assets/unit_cannon_4.png" alt="4 磅炮图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">火炮</span><span class="unit-cost">$100</span></div>
+              <h3>4 磅炮 <small>4-pdr</small></h3>
+              <p>轻便火炮，中距离支援。便宜、灵活，适合跟随步兵推进。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>30</dd></div>
+                <div><dt>移动</dt><dd>2</dd></div>
+                <div><dt>近战</dt><dd>10</dd></div>
+                <div><dt>射程</dt><dd>4</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="artillery" data-reveal>
+            <div class="unit-art"><img src="assets/unit_cannon_8.png" alt="8 磅炮图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">火炮</span><span class="unit-cost">$150</span></div>
+              <h3>8 磅炮 <small>8-pdr</small></h3>
+              <p>主力火炮。射程与威力平衡，能在敌人靠近前打出缺口。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>30</dd></div>
+                <div><dt>移动</dt><dd>2</dd></div>
+                <div><dt>近战</dt><dd>10</dd></div>
+                <div><dt>射程</dt><dd>4</dd></div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="unit-card" data-class="artillery" data-reveal>
+            <div class="unit-art"><img src="assets/unit_cannon_12.png" alt="12 磅炮图标" loading="lazy"></div>
+            <div class="unit-body">
+              <div class="unit-top"><span class="unit-class">火炮</span><span class="unit-cost">$200</span></div>
+              <h3>12 磅炮 <small>12-pdr</small></h3>
+              <p>重型火炮，移动缓慢但威力惊人。给它一条干净的射界。</p>
+              <dl class="unit-stats">
+                <div><dt>HP</dt><dd>30</dd></div>
+                <div><dt>移动</dt><dd>1</dd></div>
+                <div><dt>近战</dt><dd>10</dd></div>
+                <div><dt>射程</dt><dd>4</dd></div>
+              </dl>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-paper" id="campaign" aria-labelledby="campaign-title">
+      <div class="container">
+        <div class="paper-head" data-reveal>
+          <div>
+            <span class="section-index">04 / THE CAMPAIGN</span>
+            <h2 id="campaign-title">从意大利，<br>到滑铁卢</h2>
+            <p>九章战役，二十一场关卡。每一场胜利都会留下部队、军费与将领，也留下下一场战役的代价。</p>
+          </div>
+        </div>
+
+        <div class="campaign-layout">
+          <ol class="campaign-timeline">
+            <li data-reveal>
+              <span class="campaign-year">1796</span>
+              <div>
+                <h3>意大利战役</h3>
+                <p>初出茅庐的炮兵军官，用速度与集中兵力撕开皮埃蒙特的防线。</p>
+              </div>
+            </li>
+            <li data-reveal>
+              <span class="campaign-year">1798</span>
+              <div>
+                <h3>埃及远征</h3>
+                <p>金字塔下的线列与沙漠中的补给。远离本土的军队，如何继续作战？</p>
+              </div>
+            </li>
+            <li data-reveal>
+              <span class="campaign-year">1800</span>
+              <div>
+                <h3>马伦哥</h3>
+                <p>一场几乎输掉的会战。预备队、火炮与最后一刻的决断。</p>
+              </div>
+            </li>
+            <li data-reveal>
+              <span class="campaign-year">1805—1815</span>
+              <div>
+                <h3>帝国后期</h3>
+                <p>奥斯特里茨的太阳落下之后，是漫长的消耗、反攻与最终的黄昏。</p>
+              </div>
+            </li>
+          </ol>
+
+          <aside class="campaign-dossier" data-reveal>
+            <div class="dossier-frame">
+              <img class="dossier-image" src="assets/battle_map.png" alt="战役档案配图：方格战场上的线列步兵、骑兵与火炮">
+            </div>
+            <div class="dossier-caption">
+              <span>CAMPAIGN DOSSIER</span>
+              <span>9 CHAPTERS / 21 MISSIONS</span>
+            </div>
+            <ul class="dossier-list">
+              <li>章节序章与三段叙事简报</li>
+              <li>战后史实结果与部队继承</li>
+              <li>将领光环与每场一次的激励技能</li>
+              <li>军费、整备、评分与转正</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-multiplayer" id="multiplayer" aria-labelledby="multiplayer-title">
+      <div class="container">
+        <div class="section-head section-head-row" data-reveal>
+          <div>
+            <span class="section-index">05 / TWO PLAYERS, ONE WAR</span>
+            <h2 id="multiplayer-title">两个人，<br>一张真正的战场</h2>
+          </div>
+          <p class="section-lede">局域网或内网穿透，输入 IP 与端口即可开战。协议 v2 负责握手、同步与重连；你只需要负责指挥。</p>
+        </div>
+
+        <div class="multiplayer-layout">
+          <figure class="screen-frame" data-reveal>
+            <div class="screen-bar">
+              <span></span><span></span><span></span>
+              <em>NAPOLEON WAR / ROOM</em>
+            </div>
+            <button class="shot-button" type="button" data-lightbox="assets/room.png" aria-label="放大查看联机房间截图">
+              <img src="assets/room.png" alt="拿破仑战争联机房间：双方玩家、地图隘口、模组一致、协议 v2 与延迟诊断">
+            </button>
+            <figcaption>房间界面 · 地图「隘口」· 模组校验通过 · 协议 v2</figcaption>
+          </figure>
+
+          <div class="multiplayer-copy" data-reveal>
+            <ul class="check-list">
+              <li>
+                <strong>断线重连</strong>
+                <span>客户端每 2 秒重试，最多 3 次；房主保留房间与令牌。</span>
+              </li>
+              <li>
+                <strong>对局快照</strong>
+                <span>重连后恢复回合、阶段、资金、地图、单位与单位 ID，从断点继续。</span>
+              </li>
+              <li>
+                <strong>地图同步</strong>
+                <span>房主选图后同步实际地形与部署区，客户端无需安装同一张地图模组。</span>
+              </li>
+              <li>
+                <strong>模组校验</strong>
+                <span>单位 / 规则 / 钩子签名一致才允许开局；只装地图不受影响。</span>
+              </li>
+              <li>
+                <strong>联机诊断</strong>
+                <span>房间内显示协议版本、收发统计、丢线次数与延迟。</span>
+              </li>
+            </ul>
+
+            <div class="protocol" aria-label="联机协议流程">
+              <span class="protocol-step">HELO v2</span>
+              <span class="protocol-arrow" aria-hidden="true"></span>
+              <span class="protocol-step">READY</span>
+              <span class="protocol-arrow" aria-hidden="true"></span>
+              <span class="protocol-step">MAP_SYNC</span>
+              <span class="protocol-arrow" aria-hidden="true"></span>
+              <span class="protocol-step protocol-step-accent">SNAPSHOT</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mobile-band" aria-labelledby="mobile-title">
+      <div class="container mobile-band-inner">
+        <div class="mobile-copy" data-reveal>
+          <span class="section-index">MOBILE / TOUCH ADAPTATION</span>
+          <h2 id="mobile-title">战场，<br>装进口袋</h2>
+          <p>触屏操作、双指缩放、安全区与横屏布局已经接入；Android 版本正在为正式构建做准备。你不需要鼠标，也能完成从购买到冲锋的全部指挥。</p>
+          <ul class="mobile-list">
+            <li><span>01</span>点按选军，再点目标格移动</li>
+            <li><span>02</span>双指缩放，单指拖动战场</li>
+            <li><span>03</span>大尺寸按钮与触屏专用菜单键</li>
+            <li><span>04</span>关键操作触觉反馈</li>
+          </ul>
+          <span class="mobile-tag">MOBILE BUILD · IN PROGRESS</span>
+        </div>
+
+        <div class="device" data-reveal>
+          <span class="device-camera" aria-hidden="true"></span>
+          <div class="device-screen">
+            <img src="assets/battle_map.png" alt="拿破仑战争移动端横屏触控布局预览">
+          </div>
+          <span class="device-label">TOUCH MODE · LANDSCAPE</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="modding" aria-labelledby="modding-title">
+      <div class="container">
+        <div class="modding-layout">
+          <div class="modding-copy" data-reveal>
+            <span class="section-index">06 / MODDING</span>
+            <h2 id="modding-title">把规则，<br>交给玩家</h2>
+            <p class="section-lede">单位、地图、规则、钩子、战役与 DLC。一个 Lua 文件，就能把 1805 年改写成另一段历史。</p>
+
+            <ul class="mod-list">
+              <li><span>01</span>自定义单位数值与外观</li>
+              <li><span>02</span>地图与双方部署区</li>
+              <li><span>03</span>规则覆盖与回合上限</li>
+              <li><span>04</span>生命周期钩子与事件总线</li>
+              <li><span>05</span>模组战役与 DLC 目录</li>
+              <li><span>06</span>依赖版本、热重载与错误隔离</li>
+            </ul>
+
+            <div class="inline-actions">
+              <a class="text-link" href="https://github.com/sx1922/NapoleonWar/blob/main/docs/MODDING_GUIDE.md" target="_blank" rel="noreferrer">阅读模组开发指南 <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="https://github.com/sx1922/NapoleonWar" target="_blank" rel="noreferrer">查看源码 <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+
+          <div class="code-card" data-reveal>
+            <div class="code-bar">
+              <span>mods/narrow_pass.lua</span>
+              <button class="copy-button" type="button" data-copy>复制</button>
+            </div>
+            <pre><code data-code>return {
+  name = "Narrow Pass",
+  version = "1.0.0",
+
+  units = {
+    dragoon = {
+      cost = 35, speed = 4, hp = 55,
+      melee = 25, range = 1,
+      class = "cavalry",
+    },
+  },
+
+  rules = {
+    turnLimit = 20,
+  },
+
+  maps = {
+    narrow = {
+      cols = 12, rows = 8,
+      deploy = { [1] = {1, 3}, [2] = {10, 12} },
+      data = { "000000000000", "000111000000" },
+    },
+  },
+}</code></pre>
+            <div class="code-foot">
+              <span>一个文件 = 新单位 + 新地图 + 新规则</span>
+              <span>LUA 5.1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-changelog" id="changelog" aria-labelledby="changelog-title">
+      <div class="container">
+        <div class="dispatch" data-reveal>
+          <div class="dispatch-meta">
+            <span class="dispatch-tag">LATEST DISPATCH</span>
+            <span class="dispatch-version">v1.9.0</span>
+            <span class="dispatch-date">2026-12-05</span>
+          </div>
+          <div class="dispatch-body">
+            <h2 id="changelog-title">联机重构 × 模组扩展</h2>
+            <p>协议 v2、断线重连、对局快照、房间选图、地图同步、自定义部署区、回合上限与联机模组校验。一次把联机做稳，把模组放开。</p>
+            <ul class="dispatch-list">
+              <li>客户端断线自动重连，房主推送完整状态快照</li>
+              <li>房主可在房间内选择内置图或模组地图</li>
+              <li>单位 / 规则 / 钩子签名一致才允许联机开局</li>
+            </ul>
+            <a class="btn btn-outline" href="changelog.html">阅读完整更新公告</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-download" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <div class="download-panel" data-reveal>
+          <div class="download-copy">
+            <span class="section-index">07 / TAKE COMMAND</span>
+            <h2 id="download-title">把下一场战役<br>握在手里</h2>
+            <p>下载 Windows 安装包，双击安装即可开始本地热座、BOT 对战或联机。安装包已内置运行库，无需另外安装 LÖVE。</p>
+            <div class="download-actions">
+              <a class="btn btn-primary" href="download/NapoleonWar_Setup_1.9.0.exe" download>
+                下载安装包
+                <span class="btn-note">.exe · 19.2 MB</span>
+              </a>
+              <a class="btn btn-ghost" href="download/NapoleonWar-Windows-Portable.zip" download>便携版 ZIP <span class="btn-note">17.8 MB</span></a>
+            </div>
+            <p class="download-alt">也可以在 <a href="https://github.com/sx1922/NapoleonWar/releases" target="_blank" rel="noreferrer">GitHub Releases</a> 查看历史版本。</p>
+          </div>
+          <div class="download-facts">
+            <div><span>平台</span><strong>Windows 10+</strong></div>
+            <div><span>发行</span><strong>独立 EXE 安装包</strong></div>
+            <div><span>语言</span><strong>中文 / English</strong></div>
+            <div><span>模式</span><strong>热座 · BOT · 联机</strong></div>
+          </div>
+          <p class="download-watermark" aria-hidden="true">NAPOLEON<br>WAR</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>NAPOLEON WAR · 拿破仑战争</span>
+      </div>
+      <p class="footer-note">一款基于 LÖVE 的拿破仑时代回合制战术兵棋。开发者 sx1922。内容许可 CC BY-NC-SA 4.0。</p>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="https://github.com/sx1922/NapoleonWar" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="changelog.html">更新公告</a>
+        <a href="https://github.com/sx1922/NapoleonWar/blob/main/docs/MODDING_GUIDE.md" target="_blank" rel="noreferrer">模组指南</a>
+        <a href="#main">回到顶部</a>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" data-lightbox-dialog aria-label="截图预览">
+    <button class="lightbox-close" type="button" data-lightbox-close aria-label="关闭预览">×</button>
+    <img src="" alt="" data-lightbox-image>
+  </dialog>
+</body>
+</html>

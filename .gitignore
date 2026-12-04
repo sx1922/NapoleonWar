@@ -20,6 +20,7 @@ Thumbs.db
 # 3. 编辑器/IDE 配置文件
 .idea/
 .vscode/
+.trae/
 *.sublime-*
 *.project
 *.iml
@@ -35,3 +36,6 @@ tmp/
 # 5. 本地配置
 config.local.lua
 settings.local.lua
+
+# 6. 打包产物目录（tools/package.ps1 生成；.love / .exe 已由第 1 节覆盖，此处忽略融合版所需 dll 等）
+dist/

@@ -1,6 +1,7 @@
 -- src/move.lua
 local config = require("src.config")
 local Map = require("src.map")
+local ModLoader = require("src.modloader")
 local Move = {}
 
 function Move.calcMovableTiles(unit, units, turnPhase, currentPlayer)
@@ -22,27 +23,27 @@ function Move.calcMovableTiles(unit, units, turnPhase, currentPlayer)
             local nx, ny = cx+d[1], cy+d[2]
             if nx>=1 and nx<=config.MAP_W and ny>=1 and ny<=config.MAP_H then
                 local terrain = Map.getTerrain(unit.map, nx, ny)
-                if terrain == 2 and unit.def.class ~= "infantry" then goto continue end
                 local occ = nil
                 for _, u in ipairs(units) do
                     if u.x==nx and u.y==ny then occ = u; break end
                 end
-                if occ and occ.owner ~= unit.owner then goto continue end
-                local add = 1
-                if terrain == 1 then add = add + 1 end
-                local newCost = curCost + add
-                if newCost <= unit.movePoints then
-                    if not costs[ny][nx] or newCost < costs[ny][nx] then
-                        costs[ny][nx] = newCost
-                        table.insert(queue, {x=nx, y=ny})
-                        if not occ and not (nx==sx and ny==sy) then
-                            if not tiles[ny] then tiles[ny] = {} end
-                            tiles[ny][nx] = true
+                local canEnter = not (terrain == 2 and unit.def.class ~= "infantry")
+                    and not (occ and occ.owner ~= unit.owner)
+                if canEnter then
+                    local add = terrain == 1 and ModLoader.rules.riverCost or 1
+                    local newCost = curCost + add
+                    if newCost <= unit.movePoints then
+                        if not costs[ny][nx] or newCost < costs[ny][nx] then
+                            costs[ny][nx] = newCost
+                            table.insert(queue, {x=nx, y=ny})
+                            if not occ and not (nx==sx and ny==sy) then
+                                if not tiles[ny] then tiles[ny] = {} end
+                                tiles[ny][nx] = true
+                            end
                         end
                     end
                 end
             end
-            ::continue::
         end
     end
     return tiles, costs

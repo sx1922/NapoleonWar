@@ -4,6 +4,7 @@ function love.conf(t)
     -- 窗口标题与默认尺寸
     ---------------------------------------------------------------
     t.window.title = "Napoleon War"
+    t.window.icon = "assets/icon.png"   -- 窗口图标（NW 军图符号）
     t.window.width = 1060            -- 设计基准宽度
     t.window.height = 560            -- 设计基准高度
 

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>更新公告 · Napoleon War v1.9.0</title>
+  <meta name="description" content="Napoleon War v1.9.0 更新公告：联机协议 v2、断线重连、对局快照、房间选图、地图同步、自定义部署区、回合上限与联机模组校验。">
+  <meta name="theme-color" content="#0a0d10">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="script.js"></script>
+</head>
+<body class="page-changelog">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" data-header>
+    <div class="header-inner">
+      <a class="brand" href="index.html" aria-label="Napoleon War 首页">
+        <img src="assets/icon.png" alt="" width="34" height="34">
+        <span class="brand-text">
+          <strong>NAPOLEON WAR</strong>
+          <small>拿破仑战争</small>
+        </span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+        <span class="nav-toggle-line"></span>
+        <span class="nav-toggle-line"></span>
+        <span class="visually-hidden">打开导航</span>
+      </button>
+
+      <nav class="nav" id="site-nav" aria-label="主导航" data-nav>
+        <a href="index.html#battlefield">战场</a>
+        <a href="index.html#demo">推演</a>
+        <a href="index.html#units">兵种</a>
+        <a href="index.html#campaign">战役</a>
+        <a href="index.html#multiplayer">联机</a>
+        <a href="index.html#modding">模组</a>
+        <a class="is-current" href="changelog.html" aria-current="page">更新</a>
+        <a class="nav-cta" href="index.html#download">下载</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="changelog-title">
+      <div class="hero-map" aria-hidden="true"></div>
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="container changelog-hero">
+        <div data-reveal>
+          <p class="eyebrow"><span class="eyebrow-rule"></span>DISPATCHES FROM THE FRONT</p>
+          <h1 id="changelog-title">更新公告</h1>
+          <p>每一次版本更新，都是一次战场规则的重新排版。这里记录联机、模组、战役与体验的所有变化。</p>
+        </div>
+        <div class="changelog-meta" data-reveal>
+          <span>LATEST RELEASE</span>
+          <strong>v1.9.0</strong>
+          <span>2026-12-05 · 联机重构 × 模组扩展</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section changelog-body" aria-label="版本变更详情">
+      <div class="container">
+        <article class="release-card" data-reveal>
+          <div class="release-head">
+            <h2>v1.9.0 — 联机重构 × <span class="nowrap">模组扩展</span></h2>
+            <span>LATEST · 2026-12-05</span>
+          </div>
+
+          <p class="section-lede">这次更新只做两件大事：把联机做稳，把模组放开。联机协议升级到 v2，新增断线重连与对局快照；模组获得联机选图、自定义部署区与回合上限。</p>
+
+          <div class="release-grid">
+            <div>
+              <h3>联机：从“能连”到“能打完”</h3>
+              <ul>
+                <li>协议 v2：HELO 携带版本，8 秒握手超时，版本不一致返回 E_PROTOCOL</li>
+                <li>客户端断线每 2 秒自动重连，最多 3 次；房主保留房间与令牌</li>
+                <li>重连后推送 SNAPSHOT，恢复回合、阶段、资金、地图、单位与单位 ID</li>
+                <li>房主等待重连超过 90 秒自动关闭房间；主动退出不重连</li>
+                <li>修复 LÖVE 下 IPv4 监听不可达、连接中被误判断线两个关键问题</li>
+                <li>新增背压 / 超长消息保护、PING 序号修正、聊天 200 字上限</li>
+                <li>测试连接显示往返耗时；房间新增协议、收发、丢线与最近错误码诊断</li>
+                <li>默认端口调整为 26000，被占用或落在系统保留段时自动切换</li>
+              </ul>
+            </div>
+            <div>
+              <h3>模组：把规则和地图交给玩家</h3>
+              <ul>
+                <li>房主可在房间内选择内置图或模组地图，客户端实时同步选择</li>
+                <li>开局同步实际地图网格与部署区，随机生成图也能保持一致</li>
+                <li>地图新增 deploy 自定义部署区，以及 nameCN / nameEN 双语名称</li>
+                <li>规则新增 turnLimit 回合上限，超过后按双方剩余总 HP 判定胜负</li>
+                <li>交换单位 / 规则 / 钩子模组签名；不一致时禁止开局</li>
+                <li>只装地图模组的玩家也能加入原版房间，因为地图由房主同步</li>
+                <li>地图模组不计入联机签名；自定义 AI 仅用于本地 BOT</li>
+                <li>更新 example_mod.lua，展示部署区、回合上限与双语地图名</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="release-grid">
+            <div>
+              <h3>界面与体验</h3>
+              <ul>
+                <li>联机房间顶部新增地图名称、换图入口、模组一致性状态</li>
+                <li>房间右侧新增协议版本、收发统计与丢线统计</li>
+                <li>等待页与对局中新增重连横幅提示</li>
+                <li>对手断开时显示等待重新连接，不再直接闪退回主菜单</li>
+                <li>返回主菜单会关闭残留监听 socket，避免端口长期占用</li>
+              </ul>
+            </div>
+            <div>
+              <h3>验证记录</h3>
+              <ul>
+                <li>全量 23 个 Lua 文件 luac 语法检查通过</li>
+                <li>真实 LuaSocket 双进程 TCP：握手、开局、断线、重连、快照下发</li>
+                <li>双 LÖVE 实例联机：模组地图 12×8 同步，购买单位 id=1</li>
+                <li>客户端断线重连后恢复 units=1、id1=1、地图哈希一致</li>
+                <li>房间界面截图核对：地图、模组、诊断、聊天无重叠</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="note-box">
+            <strong>兼容提示：</strong>联机双方必须更新到 v1.9.0，旧协议客户端会被拒绝并提示 E_PROTOCOL。单位 / 规则 / 钩子模组必须双方一致；只装地图模组不受影响。单机存档格式未变，旧存档可继续读取。跨公网联机仍需房主可被访问（局域网、端口转发或内网穿透）。
+          </div>
+        </article>
+
+        <article class="release-card" data-reveal>
+          <div class="release-head">
+            <h2>历史版本</h2>
+            <span>ROAD TO v1.9.0</span>
+          </div>
+          <table class="history-table">
+            <thead>
+              <tr><th scope="col">版本</th><th scope="col">主题</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>v1.8</td><td>大地图与史实地图（自由对战 10 张，含 5 张史实图）、6 个帝国后期章节（12 关）、章节序章、三段叙事简报、战后史实结果、将领系统第一版</td></tr>
+              <tr><td>v1.7</td><td>模组战役：campaign 字段、campaigns/ 目录扫描、外部战役示例</td></tr>
+              <tr><td>v1.6</td><td>战役模式 P2：评分与转正、意大利 4 关、埃及 3 关、马伦哥 2 关</td></tr>
+              <tr><td>v1.5</td><td>战役模式 P1：核心单位养成、AI 目标感知</td></tr>
+              <tr><td>v1.4</td><td>战役模式 P0：意大利前 2 关、战役存档、4 个战役界面</td></tr>
+              <tr><td>v1.3</td><td>操作手感与体验优化、游戏图标、文档体系、移动端预设与战场相机</td></tr>
+              <tr><td>v1.2.0</td><td>发布基线：本地热座 / BOT / 联机 / 存档 / 模组 / 中英双语</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <div class="changelog-cta" data-reveal>
+          <p>准备好指挥下一场战役了吗？</p>
+          <div class="download-actions">
+            <a class="btn btn-primary" href="download/NapoleonWar_Setup_1.9.0.exe" download>
+              下载安装包
+              <span class="btn-note">.exe · 19.2 MB</span>
+            </a>
+            <a class="btn btn-ghost" href="index.html">返回首页</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>NAPOLEON WAR · 拿破仑战争</span>
+      </div>
+      <p class="footer-note">一款基于 LÖVE 的拿破仑时代回合制战术兵棋。开发者 sx1922。内容许可 CC BY-NC-SA 4.0。</p>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="https://github.com/sx1922/NapoleonWar" target="_blank" rel="noreferrer">GitHub</a>
+        <a href="changelog.html">更新公告</a>
+        <a href="https://github.com/sx1922/NapoleonWar/blob/main/docs/MODDING_GUIDE.md" target="_blank" rel="noreferrer">模组指南</a>
+        <a href="#main">回到顶部</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
