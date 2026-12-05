@@ -39,3 +39,6 @@ settings.local.lua
 
 # 6. 打包产物目录（tools/package.ps1 生成；.love / .exe 已由第 1 节覆盖，此处忽略融合版所需 dll 等）
 dist/
+
+# 7. Android 签名材料（keystore / 口令，严禁入库）
+.signing/

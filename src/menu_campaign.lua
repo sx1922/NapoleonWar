@@ -241,9 +241,17 @@ function MC.drawSelect()
   btn(t("返回", "Back"), L.cx - 100, by + 52, 200, L.backH, C.secondary, MC.hover == "back")
 
   love.graphics.setColor(C.textDim)
-  local hint = t("↑↓ 选择 · 回车 进入 · ESC 返回", "Arrows: select · Enter: enter · ESC: back")
-  if L.maxScroll > 0 then
-    hint = hint .. t(" · 滚轮 / 拖动滚动", " · Wheel/drag to scroll")
+  local hint
+  if config.touchUI then
+    hint = t("点击章节进入 · 返回键返回", "Tap a chapter · Back to return")
+    if L.maxScroll > 0 then
+      hint = hint .. t(" · 拖动列表滚动", " · Drag to scroll")
+    end
+  else
+    hint = t("↑↓ 选择 · 回车 进入 · ESC 返回", "Arrows: select · Enter: enter · ESC: back")
+    if L.maxScroll > 0 then
+      hint = hint .. t(" · 滚轮 / 拖动滚动", " · Wheel/drag to scroll")
+    end
   end
   love.graphics.printf(hint, 0, 536, 1060, "center")
   love.graphics.pop()
@@ -416,7 +424,11 @@ function MC.drawIntro()
   btn(t("返回", "Back"), INTRO_BACK.x, INTRO_BACK.y, INTRO_BACK.w, INTRO_BACK.h,
       C.secondary, MC.hover == "intro_back")
   love.graphics.setColor(C.textDim)
-  love.graphics.printf(t("回车 开始 · ESC 返回", "Enter: begin · ESC: back"), 0, 526, 1060, "center")
+  if config.touchUI then
+    love.graphics.printf(t("点击开始战役 · 返回键返回", "Tap begin · Back to return"), 0, 526, 1060, "center")
+  else
+    love.graphics.printf(t("回车 开始 · ESC 返回", "Enter: begin · ESC: back"), 0, 526, 1060, "center")
+  end
   love.graphics.pop()
 end
 
@@ -570,9 +582,17 @@ function MC.drawMap()
     btn(t("返回", "Back"), 650, by, 180, 40, C.secondary, MC.hover == "back")
   end
   love.graphics.setColor(C.textDim)
-  local hint = t("↑↓ 选择 · 回车 出击 · ESC 返回", "Arrows: select · Enter: deploy · ESC: back")
-  if L.maxScroll > 0 then
-    hint = hint .. t(" · 滚轮 / 拖动滚动", " · Wheel/drag to scroll")
+  local hint
+  if config.touchUI then
+    hint = t("点击关卡出击 · 返回键返回", "Tap a battle · Back to return")
+    if L.maxScroll > 0 then
+      hint = hint .. t(" · 拖动列表滚动", " · Drag to scroll")
+    end
+  else
+    hint = t("↑↓ 选择 · 回车 出击 · ESC 返回", "Arrows: select · Enter: deploy · ESC: back")
+    if L.maxScroll > 0 then
+      hint = hint .. t(" · 滚轮 / 拖动滚动", " · Wheel/drag to scroll")
+    end
   end
   love.graphics.printf(hint, 0, 540, 1060, "center")
   love.graphics.pop()
@@ -826,7 +846,11 @@ function MC.drawBrief()
   btn(t("出击", "Deploy"), 330, 460, 180, 44, C.primary, MC.hover == "go", true)
   btn(t("返回", "Back"), 550, 460, 180, 44, C.secondary, MC.hover == "back")
   love.graphics.setColor(C.textDim)
-  love.graphics.printf(t("回车 出击 · ESC 返回", "Enter: deploy · ESC: back"), 0, 522, 1060, "center")
+  if config.touchUI then
+    love.graphics.printf(t("点击出击 · 返回键返回", "Tap deploy · Back to return"), 0, 522, 1060, "center")
+  else
+    love.graphics.printf(t("回车 出击 · ESC 返回", "Enter: deploy · ESC: back"), 0, 522, 1060, "center")
+  end
   love.graphics.pop()
 end
 
@@ -1061,8 +1085,13 @@ function MC.drawRoster()
   end
 
   love.graphics.setColor(C.textDim)
-  local hint = t("↑↓ 选择 · 回车 补充 · T 携带/待命 · P 转正 · ESC 返回",
-                 "Arrows: select · Enter: refit · T: deploy/reserve · P: promote · ESC: back")
+  local hint
+  if config.touchUI then
+    hint = t("点击卡片按钮操作 · 拖动列表滚动 · 返回键返回", "Tap card buttons · Drag to scroll · Back to return")
+  else
+    hint = t("↑↓ 选择 · 回车 补充 · T 携带/待命 · P 转正 · ESC 返回",
+             "Arrows: select · Enter: refit · T: deploy/reserve · P: promote · ESC: back")
+  end
   if L.maxScroll > 0 then
     hint = hint .. t(" · 滚轮 / 拖动滚动", " · Wheel/drag to scroll")
   end
@@ -1357,7 +1386,11 @@ function MC.drawResult()
   local br = MC.resultButtonRect(res)
   btn(t("返回战役地图", "Back to campaign map"), br.x, br.y, br.w, br.h, C.primary, MC.hover == "back", true)
   love.graphics.setColor(C.textDim)
-  love.graphics.printf(t("回车 / ESC 返回", "Enter / ESC: back"), 0, math.min(546, btnY + 54), 1060, "center")
+  if config.touchUI then
+    love.graphics.printf(t("点击返回战役地图 · 返回键返回", "Tap to return · Back to return"), 0, math.min(546, btnY + 54), 1060, "center")
+  else
+    love.graphics.printf(t("回车 / ESC 返回", "Enter / ESC: back"), 0, math.min(546, btnY + 54), 1060, "center")
+  end
   love.graphics.pop()
 end
 

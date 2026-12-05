@@ -408,9 +408,15 @@ function Menu.drawMapSelect()
   btnCenter(config.useChinese and "返回" or "Back", 380, 518, 300, 30, C.secondary, Menu.hoverItem == "mb")
 
   love.graphics.setColor(C.textDim)
-  local mapHint = config.useChinese and "↑↓ 选择 · 回车开始 · ESC 返回" or "Arrows: select · Enter: start · ESC: back"
-  if #list > rows then
-    mapHint = mapHint .. (config.useChinese and " · 滚轮 / 拖动滚动" or " · Wheel/drag to scroll")
+  local mapHint
+  if config.touchUI then
+    mapHint = config.useChinese and "点击列表选择 · 点「开始对战」开战 · 拖动列表滚动"
+        or "Tap a map · Start Battle to begin · Drag to scroll"
+  else
+    mapHint = config.useChinese and "↑↓ 选择 · 回车开始 · ESC 返回" or "Arrows: select · Enter: start · ESC: back"
+    if #list > rows then
+      mapHint = mapHint .. (config.useChinese and " · 滚轮 / 拖动滚动" or " · Wheel/drag to scroll")
+    end
   end
   love.graphics.printf(mapHint, 0, 452, 1060, "center")
   love.graphics.pop()
@@ -639,10 +645,15 @@ function Menu.drawSettings()
   if L.hintY then
     love.graphics.setColor(C.textDim)
     love.graphics.setFont(config.mainFont)
-    love.graphics.printf(config.useChinese
+    local hint
+    if config.touchUI then
+      hint = config.useChinese and "点击选项切换 · 返回键返回" or "Tap options · Back to return"
+    else
+      hint = config.useChinese
           and "ESC 返回 · 1/2/3 规模 · G 网格 · M 移动范围 · A 攻击范围 · F FPS · V 垂直同步"
-          or "ESC back · 1/2/3 scale · G grid · M move range · A attack range · F FPS · V VSync",
-          0, L.hintY, 1060, "center")
+          or "ESC back · 1/2/3 scale · G grid · M move range · A attack range · F FPS · V VSync"
+    end
+    love.graphics.printf(hint, 0, L.hintY, 1060, "center")
   end
   love.graphics.pop()
 end

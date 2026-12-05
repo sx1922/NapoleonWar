@@ -1,6 +1,6 @@
 # Napoleon War 移动端 UI 设计（MOBILE_UI）
 
-> 状态：**Phase 1 已实现（地基 + 触屏交互）；Phase 2 已实现（触控打磨）；Phase 3a 已实现（战场相机：缩放 / 平移）；Phase 3b-1 已实现（打包脚本 / 绘制裁剪 / 移动端默认值）；Phase 3b-3 已实现（战役列表滚动 / 相机裁剪修正）；Phase 3b-4 已实现（整备页滚动 / 文本溢出）** ｜ 关联：[ROADMAP.md](./ROADMAP.md)（版本节奏）、[GDD.md](./GDD.md)（§2 架构、§11 UI）
+> 状态：**Phase 1 已实现（地基 + 触屏交互）；Phase 2 已实现（触控打磨）；Phase 3a 已实现（战场相机：缩放 / 平移）；Phase 3b-1 已实现（打包脚本 / 绘制裁剪 / 移动端默认值）；Phase 3b-2 已实现（Android APK 打包 / 模拟器验证）；Phase 3b-3 已实现（战役列表滚动 / 相机裁剪修正）；Phase 3b-4 已实现（整备页滚动 / 文本溢出）** ｜ 关联：[ROADMAP.md](./ROADMAP.md)（版本节奏）、[GDD.md](./GDD.md)（§2 架构、§11 UI）
 >
 > 目标平台：Android（LÖVE for Android）优先，iOS 次之。**横屏**战术推演，触屏操作。
 
@@ -126,7 +126,7 @@
 
 > 注：购买阶段的"取消选择"已可用——点按任意地图格即清除已选单位类型（无效位置会给出反馈）。
 
-### Phase 3 —— 深度适配（3a 战场相机 ✅ / 3b-1 打包与性能 ✅ / 3b-3 战役列表滚动与裁剪修正 ✅ / 3b-4 整备页滚动与文本溢出 ✅ / 3b-2 真机打包待办）
+### Phase 3 —— 深度适配（3a 战场相机 ✅ / 3b-1 打包与性能 ✅ / 3b-2 Android 打包 ✅ / 3b-3 战役列表滚动与裁剪修正 ✅ / 3b-4 整备页滚动与文本溢出 ✅）
 
 **已实现（Phase 3a）**
 
@@ -165,13 +165,24 @@
 | 结算战报截断 | 战报行超出卡片高度上限时截断并标省略号（长名册不压住返回按钮） |
 | 渲染验证 | 真实 LÖVE（1300×700 / SCALE=1.226）：10 支名册 + 2 支待转正 —— 顶部第 1 行卡片可见、第 5 行被裁掉；底部转正区标题与两行按钮完整可见；超长简报 11 行截断；8 目标 / 9 兵种 / 6 波援军时右栏全部文本 ≤ 430 |
 
-**待办（Phase 3b-2：需真机 / 构建环境）**
+**已实现（Phase 3b-2：Android 打包与模拟器验证）**
 
 | 项 | 说明 |
 |---|---|
-| Android 打包 | 基于 [love2d/love-android](https://github.com/love2d/love-android)：① clone 仓库；② 将 `.love` 放入 `app/src/main/assets/game.love`，替换应用图标（`assets/icon.png` / `icon.ico`）；③ `AndroidManifest.xml` 设 `android:screenOrientation="landscape"`（横屏锁定）；④ `./gradlew assembleEmbedNoRecordRelease` 产出 APK（需 Linux / macOS / WSL + Android SDK） |
-| 横竖屏切换真机验证 | 方向锁定与切换刷新需在打包后的真机上确认（游戏内已按 `love.resize` 即时重算缩放并清理触屏状态） |
-| iOS 打包评估 | 待 Android 验证后评估 |
+| 构建工具链 | Windows + JDK 17 + Android SDK 34（build-tools 34.0.0）+ NDK 25.2.9519653 + CMake 3.22.1；[love2d/love-android](https://github.com/love2d/love-android) `11.5a`（LÖVE 11.5，`assembleEmbedNoRecordDebug/Release`） |
+| 应用配置 | `com.sx1922.napoleonwar` / 版本 `1.9.0 (1900)` / 桌面名「拿破仑战争」/ `sensorLandscape` 横屏 / 由 `assets/icon.png` 生成各密度启动图标 |
+| 方向修复 | SDL 会按创建窗口的宽高推断方向，竖屏启动时把 Activity 锁成竖屏；`GameActivity.setOrientationBis()` 覆写为 `SCREEN_ORIENTATION_SENSOR_LANDSCAPE`，保证任意持机方向都进入横屏 |
+| 打包内容 | `game.love` 只含运行必需文件（main.lua / conf.lua / src / assets / mods / dlc / campaigns / 中文字体），zip 条目使用正斜杠；debug APK 内置 arm64-v8a / armeabi-v7a / x86_64 三套原生库 |
+| 模拟器验证 | Pixel 6 API 34（x86_64）：冷启动进入横屏主菜单 → 本地热座 → 选图 → 双方购买 → 回合移动；单位选择 / 移动范围 / 面板按钮 / 返回键打开游戏菜单均正常；截图核对居中黑边、触屏放大行高与地图/面板无裁切 |
+| 产物 | `dist/android/NapoleonWar-Android-1.9.0-debug.apk`（约 31 MB，debug 签名可直接侧载）；release 包由同一份源码构建后另行签名 |
+
+**待办（Phase 3b-2 后续）**
+
+| 项 | 说明 |
+|---|---|
+| 真机复验 | 真实 Android 设备的刘海 / 手势条安全区、软键盘（聊天 / 联机输入）、双指缩放手感与帧率；模拟器无刘海且使用软件 GPU 渲染 |
+| release 签名 | 使用固定 keystore 构建并签名 release APK（当前 debug 包可直接安装，但不适合上架） |
+| iOS 打包评估 | 待 Android 真机验证后评估 |
 
 > Phase 3b-1 验证（2026-10）：无头测试 30 项（可见格裁剪边界与绘制量对比、`clearTouchState`、`main.lua` 的 `love.resize` 接线、移动端性能默认值与设置覆盖）、打包脚本实跑（`dist/NapoleonWar.love`：33 条目 / 372.7 KB / 0 反斜杠条目 / 无 docs·tools·dist 条目 / 解包后 21 个 Lua 文件语法校验 0 错误）。
 

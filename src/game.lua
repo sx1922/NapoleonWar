@@ -1629,6 +1629,8 @@ end
 
 -- 鼠标事件
 function Game:mousepressed(mx, my, button)
+    -- 开屏被触摸跳过时，同一次触摸会再合成鼠标事件；抑制 0.3 秒防止穿透到主菜单
+    if love.timer.getTime() < (Splash.guardUntil or 0) then return end
     local state = config.currentState
     if state == config.GameState.SPLASH then
         Splash.skip()                     -- 开屏：任意点击跳过（保护期内无效）

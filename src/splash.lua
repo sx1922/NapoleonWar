@@ -10,6 +10,7 @@ Splash.SKIP_GRACE = 0.35       -- 跳过保护期（秒）
 Splash.FADE = 0.45             -- 结尾淡出时长（秒）
 Splash.t = 0                   -- 已播放时间
 Splash.done = false            -- 已结束（防止重复切状态）
+Splash.guardUntil = 0          -- 跳过后的鼠标事件抑制截止时间（避免触摸跳过时穿透到主菜单）
 Splash.icon = nil
 Splash.iconW, Splash.iconH = 256, 256
 Splash.fonts = {}
@@ -48,6 +49,7 @@ end
 function Splash.init()
   Splash.t = 0
   Splash.done = false
+  Splash.guardUntil = 0
   Splash.fonts.title = makeFont(38)
   Splash.fonts.sub = makeFont(18)
   Splash.fonts.dev = makeFont(15)
@@ -84,6 +86,8 @@ function Splash.skip()
   if Splash.done then return end
   if Splash.t < Splash.SKIP_GRACE then return end
   Splash.finish()
+  -- 移动端同一次触摸会再合成一个鼠标事件：短暂抑制，避免"跳过开屏"直接点中主菜单
+  Splash.guardUntil = (love.timer and love.timer.getTime() or 0) + 0.3
 end
 
 function Splash.draw()

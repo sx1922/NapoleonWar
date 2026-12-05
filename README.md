@@ -32,7 +32,7 @@
 
 玩家轮流购买步兵、骑兵、火炮等单位，在方格战场上移动、近战与远程攻击，利用地形、掩体和协同进攻击败对手。
 游戏支持 **本地热座对战**、**BOT 对战**、**局域网联机**，并内置 **模组加载器** 与 **中/英文界面切换**。
-Windows 版以 **独立 EXE 安装包 / 便携版** 发布，玩家无需安装 LÖVE；触屏设备自动启用触屏操作模式，移动端适配持续进行中。
+Windows 版以 **独立 EXE 安装包 / 便携版** 发布，Android 版以 **APK** 发布；玩家无需安装 LÖVE。触屏设备自动启用触屏操作模式，支持双指缩放与平移。
 启动时播放约 2.5 秒的**开屏动画**（游戏图标 / 标题 / 开发者署名），点击或任意按键即可跳过。
 
 ## 运行方式
@@ -43,6 +43,7 @@ Windows 版以 **独立 EXE 安装包 / 便携版** 发布，玩家无需安装 
 2. 双击安装包，按向导完成安装（默认安装到当前用户目录，无需管理员权限）。
 3. 从开始菜单或桌面快捷方式启动，也可以选择便携版 `NapoleonWar-Windows-Portable.zip` 解压即玩。
 4. 安装包已内置运行库，**无需安装 LÖVE**；触屏设备会自动启用触屏操作模式。
+5. **Android**：在 Releases 下载 `NapoleonWar-Android-1.9.0.apk`，允许"安装未知来源应用"后直接安装（Android 4.1+，横屏，触屏模式自动开启）。
 
 ### 从源代码运行
 
@@ -53,6 +54,17 @@ git clone https://github.com/sx1922/NapoleonWar.git
 cd NapoleonWar
 love .
 ```
+
+### 构建 Android APK
+
+需要 JDK 17、Android SDK 34、NDK `25.2.9519653`、CMake 3.22.1，以及 love-android `11.5a`（LÖVE 11.5）：
+
+```powershell
+git clone --branch 11.5a --recurse-submodules https://github.com/love2d/love-android C:\love-android-11.5a
+powershell -ExecutionPolicy Bypass -File tools/build-android.ps1 -LoveAndroidPath C:\love-android-11.5a
+```
+
+脚本会自动生成 `game.love`、应用图标并固定横屏，产出 `dist/android/NapoleonWar-Android-<版本>-debug.apk`；release 包需另行用 `apksigner` 与固定 keystore 签名。详细说明见 [docs/MOBILE_UI.md](docs/MOBILE_UI.md)。
 
 ## 操作说明
 
@@ -75,6 +87,7 @@ love .
 | BOT 速度 | 设置菜单选择 快/中/慢 |
 | 联机聊天 | 房间或对战中按 `回车` 打开聊天，`回车` 发送，`ESC` 关闭 |
 | 模组管理 | `空格` 启用/禁用，`E/D` 全部启用/禁用，`R` 重新加载 |
+| 移动端手势 | 双指捏合缩放 / 双指拖动平移地图；地图右上角「- / + / 适配」复位；系统返回键等同 `ESC` |
 
 ## BOT 模式
 
